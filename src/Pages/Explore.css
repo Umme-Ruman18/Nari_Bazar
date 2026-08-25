@@ -410,18 +410,6 @@ body{
   border-color:#db2777 !important;
 }
 
-.apply-btn{
-  width:100%;
-  height:48px;
-  margin-top:18px;
-  border:none;
-  border-radius:10px;
-  background:#db2777;
-  color:#fff;
-  font-size:15px;
-  font-weight:600;
-  cursor:pointer;
-}
 
 /* PROVIDER SECTION */
 .provider-section{ width:100%; }

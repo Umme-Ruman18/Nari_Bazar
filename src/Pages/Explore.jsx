@@ -1051,13 +1051,13 @@ function Explore() {
       "all"
     );
 
-    setSelectedAvailability(
-      ""
+    setSelectedBadges(
+      []
     );
 
     setAppliedFilters({
       price: "all",
-      availability: "",
+      badges: [],
     });
 
     setSortBy(
@@ -1132,7 +1132,7 @@ function Explore() {
     category: true,
     rating: true,
     price: true,
-    availability: true,
+    providerStatus: true,
   });
 
 
@@ -1388,8 +1388,8 @@ function Explore() {
         price:
           selectedPrice,
 
-        availability:
-          selectedAvailability,
+        badges:
+          selectedBadges,
       });
 
 
@@ -1433,16 +1433,16 @@ function Explore() {
         "all"
       );
 
-      setSelectedAvailability(
-        ""
+      setSelectedBadges(
+        []
       );
 
       setAppliedFilters({
         price:
           "all",
 
-        availability:
-          "",
+        badges:
+          [],
       });
 
       setCurrentPage(
@@ -1461,10 +1461,10 @@ function Explore() {
 
 
   const [
-    selectedAvailability,
-    setSelectedAvailability
+    selectedBadges,
+    setSelectedBadges
   ] = useState(
-    ""
+    []
   );
 
 
@@ -1475,8 +1475,8 @@ function Explore() {
     price:
       "all",
 
-    availability:
-      "",
+    badges:
+      [],
   });
 
 
@@ -1669,31 +1669,23 @@ function Explore() {
             );
 
 
-          const availabilityMatch =
-            !appliedFilters.availability ||
+          const providerBadge =
+            getProviderBadge(
+              provider
+            ).text;
 
-            (
-              appliedFilters.availability ===
-                "today" &&
 
-              (
-                provider.availability
-                  ? isAvailableToday(
-                      provider
-                    )
-                  : provider.available ===
-                    true
-              )
-            ) ||
-
-            (
-              appliedFilters.availability ===
-                "week" &&
-
-              isAvailableThisWeek(
-                provider
-              )
+          const badgeMatch =
+            selectedBadges.length === 0 ||
+            selectedBadges.includes(
+              providerBadge
             );
+
+
+          const cardIsAvailable =
+            provider.availability
+              ? isAvailableToday(provider)
+              : provider.available === true;
 
 
           return (
@@ -1702,8 +1694,8 @@ function Explore() {
             categoryMatch &&
             ratingMatch &&
             priceMatch &&
-            availabilityMatch &&
-            provider.available === true
+            badgeMatch &&
+            cardIsAvailable
           );
 
         }
@@ -1764,7 +1756,7 @@ function Explore() {
     selectedRating,
     sortBy,
     appliedFilters.price,
-    appliedFilters.availability,
+    selectedBadges,
   ]);
 
 
@@ -2617,67 +2609,56 @@ function Explore() {
           </div>
 
 
-          {/* AVAILABILITY */}
+          {/* PROVIDER STATUS */}
           <div className="filter-group">
 
             <h4
               onClick={() =>
                 toggleSection(
-                  "availability"
+                  "providerStatus"
                 )
               }
             >
-              Availability
+              Provider Status
               <FaChevronDown />
             </h4>
 
 
-            {openSections.availability && (
+            {openSections.providerStatus && (
 
               <>
 
-                <label>
+                {[
+                  "New",
+                  "Trending",
+                  "Top Rated",
+                  "Popular",
+                ].map((status) => (
 
-                  <input
-                    type="checkbox"
-                    checked={
-                      selectedAvailability ===
-                      "today"
-                    }
-                    onChange={(e) =>
-                      setSelectedAvailability(
-                        e.target.checked
-                          ? "today"
-                          : ""
-                      )
-                    }
-                  />
+                  <label key={status}>
 
-                  Available Today
+                    <input
+                      type="checkbox"
+                      checked={
+                        selectedBadges[0] ===
+                        status
+                      }
+                      onChange={() => {
+                        setSelectedBadges(
+                          selectedBadges[0] === status
+                            ? []
+                            : [status]
+                        );
 
-                </label>
+                        setCurrentPage(1);
+                      }}
+                    />
 
+                    {status}
 
-                <label>
+                  </label>
 
-                  <input
-                    type="checkbox"
-                    checked={
-                      selectedAvailability ===
-                      "week"
-                    }
-                    onChange={(e) =>
-                      setSelectedAvailability(
-                        e.target.checked
-                          ? "week"
-                          : ""
-                      )
-                    }
-                  />
-
-                  Available This Week
-
-                </label>
+                ))}
 
               </>
 
@@ -2686,14 +2667,7 @@ function Explore() {
           </div>
 
 
-          <button
-            className="apply-btn"
-            onClick={
-              applyFilters
-            }
-          >
-            Apply Filters
-          </button>
+         
 
         </aside>
 
@@ -2872,11 +2846,15 @@ function Explore() {
               >
 
                 <h3>
-                  No matching services found
+                  {selectedBadges.length > 0
+                    ? `No ${selectedBadges[0]} services found`
+                    : "No matching services found"}
                 </h3>
 
                 <p>
-                  Try another provider name, service, category, offer or location.
+                  {selectedBadges.length > 0
+                    ? `There are currently no available service providers with the ${selectedBadges[0]} badge.`
+                    : "Try another provider name, service, category, offer or location."}
                 </p>
 
               </div>
@@ -2921,12 +2899,8 @@ function Explore() {
 
                     const availabilityLabel =
                       hasWeeklySchedule
-                        ? availableToday
-                          ? "✓ Available Today"
-                          : "✗ Unavailable Today"
-                        : availableToday
-                        ? "✓ Available"
-                        : "✗ Unavailable";
+                        ? "✓ Available Today"
+                        : "✓ Available";
 
 
                     const isFavorited =
@@ -3003,11 +2977,7 @@ function Explore() {
 
 
                           <div
-                            className={`status-right ${
-                              availableToday
-                                ? "available"
-                                : "unavailable"
-                            }`}
+                            className="status-right available" 
                             style={{
                               marginLeft: "0.02rem",
                             }}
