@@ -1,4 +1,5 @@
-const API_URL = "http://localhost:8000/chat";
+const BASE_BACKEND = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, "") : "http://localhost:8000";
+const API_URL = import.meta.env.VITE_CHATBOT_API_URL || `${BASE_BACKEND}/chatbot`;
 
 export async function sendMessageToAI(message) {
   try {
