@@ -2,8 +2,8 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# System dependencies for MySQL client compilation
-RUN apt-get update && apt-get install -y gcc default-libmysqlclient-dev pkg-config && rm -rf /var/lib/apt-get/lists/*
+# System dependencies for PostgreSQL client compilation
+RUN apt-get update && apt-get install -y gcc libpq-dev pkg-config && rm -rf /var/lib/apt-get/lists/*
 
 # Copy requirements & install
 COPY requirements.txt .
