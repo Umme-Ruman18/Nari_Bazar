@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8000/chat";
+const API_URL = "http://127.0.0.1:8000/api/v1/rag/chat";
 
 export async function sendMessageToAI(message) {
   try {
@@ -7,19 +7,35 @@ export async function sendMessageToAI(message) {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({
+        question: message,
+      }),
     });
 
     if (!response.ok) {
-      throw new Error("Failed to connect to server");
+      const errorData = await response.json().catch(() => null);
+
+      console.error(
+        "RAG API Error:",
+        errorData
+      );
+
+      throw new Error(
+        errorData?.detail ||
+        "Failed to connect to RAG server"
+      );
     }
 
     const data = await response.json();
 
-    return data.reply;
-  } catch (error) {
-    console.error(error);
+    return data.answer;
 
-    return "⚠️ Sorry, I couldn't reach the server right now.";
+  } catch (error) {
+    console.error(
+      "Chatbot RAG Error:",
+      error
+    );
+
+    return "⚠️ Sorry, I couldn't get an answer right now. Please try again.";
   }
 }

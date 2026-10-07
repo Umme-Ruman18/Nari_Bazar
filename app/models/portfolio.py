@@ -1,11 +1,13 @@
 from sqlalchemy import (
     Column,
+    Integer,
+    SmallInteger,
     String,
     ForeignKey,
     TIMESTAMP,
     text,
 )
-from sqlalchemy.dialects.mysql import INTEGER, SMALLINT
+from sqlalchemy.sql import func
 
 from app.database import Base
 
@@ -13,23 +15,30 @@ from app.database import Base
 class Portfolio(Base):
     __tablename__ = "service_portfolio_images"
 
-    id = Column(INTEGER(unsigned=True), primary_key=True, index=True)
+    id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
 
     service_id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         ForeignKey("services.id"),
         nullable=False
     )
 
-    image_url = Column(String(255), nullable=False)
+    image_url = Column(
+        String(255),
+        nullable=False
+    )
 
     sort_order = Column(
-        SMALLINT(unsigned=True),
+        SmallInteger,
         nullable=False,
         server_default=text("0")
     )
 
     uploaded_at = Column(
         TIMESTAMP,
-        server_default=text("CURRENT_TIMESTAMP")
+        server_default=func.now()
     )

@@ -1,332 +1,2224 @@
-/* ==========================================
-   CONTACT PAGE
-   MATCH HEADER WIDTH
-========================================== */
-.contact-page {
-  width: 100%;
-  padding: 150px 0 40px;
+/* =========================================================
+   NARIBAZAR CONTACT PAGE
+   PREMIUM CONTACT DESIGN
+   ========================================================= */
 
-  background:
-    radial-gradient(
-      circle at 8% 15%,
-      rgba(219, 39, 119, 0.10),
-      transparent 32%
-    ),
-    radial-gradient(
-      circle at 92% 35%,
-      rgba(168, 85, 247, 0.08),
-      transparent 30%
-    ),
-    linear-gradient(
-      180deg,
-      #fff7fb 0%,
-      #fff1f7 50%,
-      #fff8fc 100%
-    );
-
-  font-family: "Poppins", sans-serif;
-  overflow-x: hidden;
-}
-.contact-container {
-  width: 94%;
-  max-width: 1400px;
-  margin: 0 auto;
-
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
-}
-
-/* ==========================================
-   CONTACT HEADER
-========================================== */
-
-.contact-title {
-  width: 94%;
-  max-width: 1400px;
-  margin: 0 auto 10px;
-
-  text-align: center;
-  font-size: clamp(2rem, 5vw, 2.5rem);
-  color: #d63384;
-}
-
-.contact-subtitle {
-  width: 94%;
-  max-width: 1400px;
-  margin: 0 auto 45px;
-
-  text-align: center;
-  color: #555;
-  font-size: clamp(.95rem, 2vw, 1.05rem);
-}
-
-/* ==========================================
-   CARDS
-========================================== */
-
-.contact-card,
-.contact-form {
-  background: #fff;
-  padding: 28px;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .08);
-}
-
-.contact-card h2,
-.contact-form h2 {
-  margin: 0 0 22px;
-  color: #333;
-}
-
-.contact-item {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  margin-bottom: 20px;
-}
-
-.contact-item svg {
-  color: #d63384;
-  font-size: 20px;
-  margin-top: 3px;
-  flex-shrink: 0;
-}
-
-.contact-item p {
-  margin: 0;
-  font-weight: 600;
-}
-
-.contact-item span {
-  color: #666;
-  font-size: .95rem;
-  line-height: 1.6;
-  word-break: break-word;
-}
-
-/* ==========================================
-   SOCIAL ICONS
-========================================== */
-
-.social-icons-section {
-  margin-top: 24px;
-}
-
-.social-icons-section h3 {
-  margin-bottom: 12px;
-  color: #333;
-  font-size: 1rem;
-}
-
-.social-icons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.icon {
-  width: 46px;
-  height: 46px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border-radius: 50%;
-  background: #f5f5f5;
-  color: #d63384;
-
-  text-decoration: none;
-  font-size: 18px;
-
-  transition: .3s;
-}
-
-.icon:hover {
-  background: #d63384;
-  color: #fff;
-  transform: translateY(-3px);
-}
-
-.icon.whatsapp:hover {
-  background: #25d366;
-}
-
-.icon.instagram:hover {
-  background: #e1306c;
-}
-
-.icon.facebook:hover {
-  background: #1877f2;
-}
-
-/* ==========================================
-   FORM
-========================================== */
-
-.contact-form form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.contact-form input,
-.contact-form textarea {
-  width: 100%;
-  padding: 14px 16px;
-
-  border: 1px solid #ddd;
-  border-radius: 10px;
-
-  font-size: 1rem;
-  outline: none;
-
+* {
   box-sizing: border-box;
 }
 
-.contact-form textarea {
-  resize: vertical;
-  min-height: 140px;
+
+/* =========================================================
+   CONTACT PAGE
+   ========================================================= */
+
+.contact-page {
+  position: relative;
+
+  width: 100%;
+  height: calc(100vh - 72px);
+
+  min-height: 680px;
+
+  margin-top: 72px;
+
+  overflow: hidden;
+
+  background:
+    radial-gradient(circle at 10% 30%,
+      rgba(255, 177, 216, 0.22),
+      transparent 32%),
+    radial-gradient(circle at 90% 15%,
+      rgba(203, 164, 238, 0.18),
+      transparent 34%),
+    linear-gradient(135deg,
+      #fffafd 0%,
+      #fff6fb 45%,
+      #f7effc 100%);
+
+  color: #342047;
 }
 
-.contact-form input:focus,
-.contact-form textarea:focus {
-  border-color: #d63384;
+
+/* =========================================================
+   BACKGROUND GLOW
+   ========================================================= */
+
+.contact-bg-glow {
+  position: absolute;
+
+  border-radius: 50%;
+
+  pointer-events: none;
+
+  filter: blur(90px);
+
+  z-index: 0;
 }
 
-.contact-form button {
-  padding: 15px;
-  min-height: 52px;
+
+/* LEFT GLOW */
+
+.contact-bg-glow-one {
+  width: 430px;
+  height: 430px;
+
+  left: -230px;
+  top: 20%;
+
+  background:
+    rgba(244, 109, 181, 0.12);
+}
+
+
+/* RIGHT GLOW */
+
+.contact-bg-glow-two {
+  width: 400px;
+  height: 400px;
+
+  right: -190px;
+  top: -60px;
+
+  background:
+    rgba(167, 112, 226, 0.11);
+}
+
+
+/* =========================================================
+   MAIN WRAPPER
+   ========================================================= */
+
+.contact-wrapper {
+  position: relative;
+
+  z-index: 5;
+
+  width: min(100%, 1500px);
+
+  height: 100%;
+
+  margin: 0 auto;
+
+  padding:
+    55px 5.2vw 70px;
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr) minmax(540px, 0.95fr);
+
+  column-gap: 5vw;
+
+  align-items: start;
+}
+
+
+/* =========================================================
+   LEFT SIDE
+   ========================================================= */
+
+.contact-left {
+  position: relative;
+
+  z-index: 7;
+
+  min-width: 0;
+
+  padding-top: 35px;
+
+  max-width: 650px;
+}
+
+
+/* =========================================================
+   LEFT DECORATIVE GLOW
+   ========================================================= */
+
+.contact-left::before {
+  content: "";
+
+  position: absolute;
+
+  width: 300px;
+  height: 300px;
+
+  left: -110px;
+  top: 30px;
+
+  border-radius: 50%;
+
+  background:
+    radial-gradient(circle,
+      rgba(232, 119, 191, 0.11),
+      rgba(232, 119, 191, 0.035) 48%,
+      transparent 72%);
+
+  pointer-events: none;
+
+  z-index: -1;
+}
+
+
+/* =========================================================
+   LABEL
+   ========================================================= */
+
+.contact-label {
+  position: relative;
+
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 9px;
+
+  margin-bottom: 18px;
+
+  padding:
+    7px 14px;
+
+  border:
+    1px solid rgba(190, 77, 155, 0.13);
+
+  border-radius: 30px;
+
+  background:
+    rgba(255, 255, 255, 0.42);
+
+  backdrop-filter:
+    blur(8px);
+
+  -webkit-backdrop-filter:
+    blur(8px);
+
+  box-shadow:
+    0 8px 20px rgba(169, 74, 147, 0.05);
+
+  font-family:
+    "Poppins",
+    sans-serif;
+
+  font-size: 9px;
+
+  font-weight: 700;
+
+  letter-spacing: 2.8px;
+
+  color: #b52c88;
+
+  text-transform: uppercase;
+}
+
+
+/* LABEL DOT */
+
+.contact-label::before {
+  content: "";
+
+  width: 6px;
+  height: 6px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background:
+    linear-gradient(135deg,
+      #b82c9c,
+      #e25a9d);
+
+  box-shadow:
+    0 0 0 4px rgba(201, 45, 142, 0.08);
+}
+
+
+/* =========================================================
+   PREMIUM CONTACT HEADING
+   ========================================================= */
+
+.contact-title {
+  position: relative;
+
+  display: flex;
+
+  flex-direction: column;
+
+  width: 100%;
+
+  margin: 0;
+
+  padding: 0;
+
+  font-family:
+    "Playfair Display",
+    Georgia,
+    serif;
+
+  font-size:
+    clamp(58px, 5.1vw, 76px);
+
+  line-height: 0.91;
+
+  font-weight: 500;
+
+  letter-spacing: -3px;
+
+  overflow: visible;
+}
+
+
+/* =========================================================
+   HAVE ANY
+   ========================================================= */
+
+.contact-title .title-dark {
+  position: relative;
+
+  display: block;
+
+  width: max-content;
+
+  max-width: none;
+
+  color: #30204e;
+
+  font-family:
+    "Playfair Display",
+    Georgia,
+    serif;
+
+  font-weight: 500;
+
+  letter-spacing: -3.2px;
+
+  white-space: nowrap;
+
+  overflow: visible;
+
+  animation:
+    headingFadeUp 0.8s ease-out both;
+}
+
+
+/* =========================================================
+   QUESTIONS
+   FIXED:
+   - QUESTION MARK CLIPPING
+   - EXTRA RIGHT SPACE
+   - FULL GLYPH VISIBILITY
+   ========================================================= */
+
+.contact-title .title-pink {
+  position: relative;
+
+  display: inline-block;
+
+  width: fit-content;
+
+  min-width: max-content;
+
+  max-width: none;
+
+  margin-left: 38px;
+
+  /*
+     Extra right breathing space makes sure
+     the "?" is never clipped.
+  */
+  margin-right: 18px;
+
+  padding-right: 28px;
+
+  color: #c92d8e;
+
+  font-family:
+    "Playfair Display",
+    Georgia,
+    serif;
+
+  font-size: 0.98em;
+
+  font-weight: 500;
+
+  font-style: italic;
+
+  letter-spacing: -3.5px;
+
+  white-space: nowrap;
+
+  overflow: visible;
+
+  background:
+    linear-gradient(105deg,
+      #a92d91 0%,
+      #c52d8f 38%,
+      #dd3f98 68%,
+      #9b63ca 100%);
+
+  -webkit-background-clip: text;
+
+  -webkit-text-fill-color: transparent;
+
+  background-clip: text;
+
+  filter:
+    drop-shadow(0 7px 13px rgba(193, 45, 142, 0.08));
+
+  animation:
+    questionsReveal 1s ease-out 0.15s both,
+    questionsGlow 4s ease-in-out 1.2s infinite;
+}
+
+
+/* =========================================================
+   PREMIUM CURVED UNDERLINE
+   ========================================================= */
+
+.contact-title .title-pink::after {
+  content: "";
+
+  position: absolute;
+
+  left: 5px;
+
+  bottom: -14px;
+
+  width: 74%;
+
+  height: 10px;
+
+  border-bottom:
+    1.8px solid rgba(201, 45, 142, 0.48);
+
+  border-radius: 50%;
+
+  transform:
+    rotate(-2deg) scaleX(0.9);
+
+  transform-origin: left center;
+
+  filter:
+    drop-shadow(0 3px 5px rgba(201, 45, 142, 0.14));
+
+  animation:
+    underlineReveal 1s ease-out 0.65s both,
+    underlineFloat 4s ease-in-out 1.8s infinite;
+}
+
+
+/* =========================================================
+   SMALL PREMIUM SPARKLE
+   ========================================================= */
+
+.contact-title .title-pink::before {
+  content: "✦";
+
+  position: absolute;
+
+  right: 2px;
+
+  top: -17px;
+
+  font-family:
+    Georgia,
+    serif;
+
+  font-size: 13px;
+
+  font-style: normal;
+
+  color: #d9419b;
+
+  -webkit-text-fill-color: #d9419b;
+
+  opacity: 0.8;
+
+  text-shadow:
+    0 0 12px rgba(216, 60, 153, 0.35);
+
+  animation:
+    sparkleFloat 3s ease-in-out 1.5s infinite;
+}
+
+
+/* =========================================================
+   HEADING ANIMATIONS
+   ========================================================= */
+
+@keyframes headingFadeUp {
+
+  from {
+    opacity: 0;
+
+    transform:
+      translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+
+    transform:
+      translateY(0);
+  }
+}
+
+
+@keyframes questionsReveal {
+
+  from {
+    opacity: 0;
+
+    transform:
+      translateY(16px) translateX(-8px);
+  }
+
+  to {
+    opacity: 1;
+
+    transform:
+      translateY(0) translateX(0);
+  }
+}
+
+
+@keyframes questionsGlow {
+
+  0%,
+  100% {
+    filter:
+      drop-shadow(0 7px 13px rgba(193, 45, 142, 0.08));
+  }
+
+  50% {
+    filter:
+      drop-shadow(0 9px 20px rgba(193, 45, 142, 0.18));
+  }
+}
+
+
+@keyframes underlineReveal {
+
+  from {
+    opacity: 0;
+
+    transform:
+      rotate(-2deg) scaleX(0);
+  }
+
+  to {
+    opacity: 1;
+
+    transform:
+      rotate(-2deg) scaleX(0.9);
+  }
+}
+
+
+@keyframes underlineFloat {
+
+  0%,
+  100% {
+    transform:
+      rotate(-2deg) scaleX(0.9);
+  }
+
+  50% {
+    transform:
+      rotate(-1deg) scaleX(0.97);
+  }
+}
+
+
+@keyframes sparkleFloat {
+
+  0%,
+  100% {
+    transform:
+      translateY(0) rotate(15deg) scale(1);
+
+    opacity: 0.65;
+  }
+
+  50% {
+    transform:
+      translateY(-4px) rotate(24deg) scale(1.15);
+
+    opacity: 1;
+  }
+}
+
+
+/* =========================================================
+   DESCRIPTION
+   ========================================================= */
+
+.contact-description {
+  position: relative;
+
+  margin:
+    32px 0 38px;
+
+  max-width: 490px;
+
+  font-family:
+    "Poppins",
+    sans-serif;
+
+  font-size: 12px;
+
+  line-height: 1.9;
+
+  color: #65536f;
+}
+
+
+/* DESCRIPTION LITTLE LINE */
+
+.contact-description::before {
+  content: "";
+
+  display: inline-block;
+
+  width: 26px;
+
+  height: 1px;
+
+  margin-right: 9px;
+
+  vertical-align: middle;
+
+  background:
+    linear-gradient(90deg,
+      #c32d8c,
+      transparent);
+
+  opacity: 0.65;
+}
+
+
+/* =========================================================
+   CONTACT DETAILS
+   ========================================================= */
+
+.contact-details {
+  width: calc(100% + 42px);
+
+  display: grid;
+
+  grid-template-columns:
+    1fr 1fr 1.5fr;
+
+  gap: 12px;
+
+  align-items: stretch;
+
+  max-width: 700px;
+
+  margin-left: -18px;
+}
+
+
+/* =========================================================
+   DETAIL CARD
+   ========================================================= */
+
+.contact-detail {
+  position: relative;
+
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 11px;
+
+  min-width: 0;
+
+  padding:
+    15px 12px;
+
+  border:
+    1px solid rgba(190, 120, 180, 0.10);
+
+  border-radius: 17px;
+
+  background:
+    rgba(255, 255, 255, 0.32);
+
+  backdrop-filter:
+    blur(8px);
+
+  -webkit-backdrop-filter:
+    blur(8px);
+
+  box-shadow:
+    0 9px 25px rgba(125, 64, 127, 0.035);
+
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease,
+    background 0.3s ease,
+    border-color 0.3s ease;
+}
+
+
+/* =========================================================
+   DETAIL CARD HOVER
+   ========================================================= */
+
+.contact-detail:hover {
+  transform:
+    translateY(-4px);
+
+  background:
+    rgba(255, 255, 255, 0.55);
+
+  border-color:
+    rgba(190, 77, 155, 0.16);
+
+  box-shadow:
+    0 15px 30px rgba(126, 61, 127, 0.08);
+}
+
+
+/* =========================================================
+   ICON
+   ========================================================= */
+
+.contact-icon {
+  width: 38px;
+  height: 38px;
+
+  flex-shrink: 0;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  border-radius: 13px;
+
+  background:
+    linear-gradient(145deg,
+      #9e399a,
+      #d42c91);
+
+  color: #ffffff;
+
+  font-size: 11px;
+
+  box-shadow:
+    0 8px 19px rgba(167, 48, 143, 0.18);
+
+  transition:
+    transform 0.3s ease;
+}
+
+
+/* ICON HOVER */
+
+.contact-detail:hover .contact-icon {
+  transform:
+    rotate(-5deg) scale(1.05);
+}
+
+
+/* =========================================================
+   DETAIL CONTENT
+   ========================================================= */
+
+.contact-detail-content {
+  min-width: 0;
+
+  padding-top: 1px;
+}
+
+
+/* =========================================================
+   DETAIL TITLE
+   ========================================================= */
+
+.contact-detail-content h3 {
+  margin:
+    0 0 5px;
+
+  font-family:
+    "Poppins",
+    sans-serif;
+
+  font-size: 17px;
+
+  font-weight: 700;
+
+  letter-spacing: 0.2px;
+
+  color: #38254b;
+}
+
+
+/* =========================================================
+   DETAIL LINKS
+   ========================================================= */
+
+.contact-detail-content a {
+  display: block;
+
+  font-family:
+    "Poppins",
+    sans-serif;
+
+  font-size: 11px;
+
+  line-height: 1.45;
+
+  color: #806c89;
+
+  text-decoration: none;
+
+  white-space: nowrap;
+
+  word-break: normal;
+
+  transition:
+    color 0.25s ease;
+}
+
+
+/* =========================================================
+   LINK HOVER
+   ========================================================= */
+
+.contact-detail-content a:hover {
+  color: #c02b89;
+}
+
+
+/* =========================================================
+   DETAIL PARAGRAPH
+   ========================================================= */
+
+.contact-detail-content p {
+  margin: 0;
+
+  font-family:
+    "Poppins",
+    sans-serif;
+
+  font-size: 10px;
+
+  line-height: 1.45;
+
+  color: #806c89;
+
+  white-space: nowrap;
+}
+
+
+/* =========================================================
+   ADDRESS LINK
+   ========================================================= */
+
+.address-link {
+  display: block;
+
+  color: #806c89;
+
+  text-decoration: none;
+
+  transition:
+    color 0.25s ease,
+    transform 0.25s ease;
+}
+
+
+.address-link:hover {
+  color: #c02b89;
+
+  transform:
+    translateX(2px);
+}
+
+
+/* =========================================================
+   LET'S CONNECT AREA
+   ========================================================= */
+
+.lets-connect {
+  position: relative;
+
+  width: 330px;
+
+  height: 95px;
+
+  margin-top: 42px;
+}
+
+
+/* =========================================================
+   HANDWRITTEN TEXT
+   ========================================================= */
+
+.lets-connect-text {
+  position: absolute;
+
+  left: 0;
+
+  top: 6px;
+
+  z-index: 3;
+
+  font-family:
+    "Segoe Print",
+    "Bradley Hand",
+    "Comic Sans MS",
+    cursive;
+
+  font-size: 26px;
+
+  font-weight: 500;
+
+  font-style: italic;
+
+  color: #754b78;
+
+  transform:
+    rotate(-5deg);
+
+  white-space: nowrap;
+}
+
+
+/* =========================================================
+   HEART
+   ========================================================= */
+
+.lets-connect-heart {
+  position: absolute;
+
+  right: 2px;
+
+  top: 1px;
+
+  z-index: 3;
+
+  font-family:
+    Georgia,
+    serif;
+
+  font-size: 34px;
+
+  color: #df3292;
+
+  transform:
+    rotate(12deg);
+
+  text-shadow:
+    0 7px 18px rgba(223, 50, 146, 0.14);
+}
+
+
+/* =========================================================
+   CONNECT CURVE
+   ========================================================= */
+
+.lets-connect-line {
+  position: absolute;
+
+  left: -7px;
+
+  top: 24px;
+
+  width: 325px;
+
+  height: 62px;
+
+  overflow: visible;
+}
+
+
+.lets-connect-line path {
+  fill: none;
+
+  stroke:
+    rgba(190, 55, 146, 0.72);
+
+  stroke-width: 1.5;
+
+  stroke-linecap: round;
+}
+
+
+/* =========================================================
+   SMALL DECORATIVE SPARKLE
+   ========================================================= */
+
+.lets-connect::after {
+  content: "✦";
+
+  position: absolute;
+
+  right: 36px;
+
+  bottom: 4px;
+
+  font-size: 14px;
+
+  color: rgba(193, 76, 158, 0.55);
+
+  transform:
+    rotate(12deg);
+}
+
+
+/* =========================================================
+   RIGHT SIDE
+   ========================================================= */
+
+.contact-right {
+  position: relative;
+
+  z-index: 8;
+
+  width: 100%;
+
+  display: flex;
+
+  align-items: flex-start;
+
+  justify-content: flex-end;
+
+  padding-top: 15px;
+}
+
+
+/* =========================================================
+   PREMIUM MESSAGE CARD
+   ========================================================= */
+
+.message-card {
+  position: relative;
+
+  width: min(100%, 570px);
+
+  min-height: 500px;
+
+  padding:
+    42px 42px 38px;
+
+  background:
+    radial-gradient(circle at 90% 8%,
+      rgba(241, 151, 211, 0.28),
+      transparent 25%),
+    radial-gradient(circle at 5% 90%,
+      rgba(174, 130, 225, 0.18),
+      transparent 30%),
+    linear-gradient(145deg,
+      rgba(255, 239, 249, 0.92),
+      rgba(247, 237, 252, 0.88));
+
+  border:
+    1px solid rgba(184, 105, 176, 0.15);
+
+  border-radius:
+    34px 18px 38px 22px;
+
+  box-shadow:
+    0 25px 55px rgba(121, 61, 125, 0.10),
+    0 8px 20px rgba(203, 77, 158, 0.06);
+
+  backdrop-filter:
+    blur(12px);
+
+  -webkit-backdrop-filter:
+    blur(12px);
+
+  overflow: visible;
+}
+
+
+/* =========================================================
+   CARD PINK GLOW
+   ========================================================= */
+
+.message-card::before {
+  content: "";
+
+  position: absolute;
+
+  width: 190px;
+  height: 190px;
+
+  right: -55px;
+
+  top: -55px;
+
+  border-radius: 50%;
+
+  background:
+    radial-gradient(circle,
+      rgba(226, 99, 177, 0.13),
+      rgba(226, 99, 177, 0.02) 65%,
+      transparent 70%);
+
+  pointer-events: none;
+
+  z-index: 0;
+}
+
+
+/* =========================================================
+   CARD PURPLE GLOW
+   ========================================================= */
+
+.message-card::after {
+  content: "";
+
+  position: absolute;
+
+  width: 130px;
+  height: 130px;
+
+  left: -50px;
+
+  bottom: -40px;
+
+  border-radius: 50%;
+
+  background:
+    radial-gradient(circle,
+      rgba(143, 92, 196, 0.11),
+      transparent 68%);
+
+  pointer-events: none;
+
+  z-index: 0;
+}
+
+
+/* =========================================================
+   CARD CONTENT
+   ========================================================= */
+
+.message-card>* {
+  position: relative;
+
+  z-index: 3;
+}
+
+
+/* =========================================================
+   MAIN FLOWER
+   ========================================================= */
+
+.form-flower {
+  position: absolute;
+
+  width: 82px;
+  height: 82px;
+
+  object-fit: contain;
+
+  right: -24px;
+
+  top: -38px;
+
+  z-index: 20 !important;
+
+  pointer-events: none;
+
+  transform:
+    rotate(5deg);
+}
+
+
+/* =========================================================
+   EXTRA FLOWER ONE
+   ========================================================= */
+
+.card-flower-one {
+  position: absolute;
+
+  width: 72px;
+  height: 72px;
+
+  left: -34px;
+
+  top: 28px;
+
+  object-fit: contain;
+
+  opacity: 0.72;
+
+  pointer-events: none;
+
+  z-index: 4;
+
+  transform:
+    rotate(-20deg);
+}
+
+
+/* =========================================================
+   EXTRA FLOWER TWO
+   ========================================================= */
+
+.card-flower-two {
+  position: absolute;
+
+  width: 65px;
+  height: 65px;
+
+  right: -28px;
+
+  bottom: 25px;
+
+  object-fit: contain;
+
+  opacity: 0.65;
+
+  pointer-events: none;
+
+  z-index: 4;
+
+  transform:
+    rotate(24deg);
+}
+
+
+/* =========================================================
+   FORM HEADING
+   ========================================================= */
+
+.form-heading {
+  margin-bottom: 22px;
+}
+
+
+.form-heading h2 {
+  margin: 0;
+
+  font-family:
+    "Playfair Display",
+    Georgia,
+    serif;
+
+  font-size: 34px;
+
+  line-height: 1.2;
+
+  font-weight: 500;
+
+  color: #342047;
+
+  letter-spacing: -0.5px;
+}
+
+
+.form-heading p {
+  margin:
+    8px 0 0;
+
+  font-family:
+    "Poppins",
+    sans-serif;
+
+  font-size: 14px;
+
+  line-height: 1.6;
+
+  color: #806c89;
+}
+
+
+/* =========================================================
+   FORM
+   ========================================================= */
+
+.contact-form {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 13px;
+}
+
+
+/* =========================================================
+   INPUT BOX
+   ========================================================= */
+
+.input-box {
+  position: relative;
+
+  width: 100%;
+
+  display: flex;
+
+  align-items: center;
+}
+
+
+/* =========================================================
+   INPUT ICON
+   ========================================================= */
+
+.input-icon {
+  position: absolute;
+
+  left: 16px;
+
+  z-index: 3;
+
+  color: #9d5a9a;
+
+  font-size: 11px;
+
+  pointer-events: none;
+}
+
+
+/* =========================================================
+   INPUTS
+   ========================================================= */
+
+.input-box input,
+.input-box textarea {
+  width: 100%;
+
+  outline: none;
+
+  border:
+    1px solid rgba(174, 99, 167, 0.16);
+
+  border-radius: 15px;
+
+  background:
+    rgba(255, 255, 255, 0.48);
+
+  font-family:
+    "Poppins",
+    sans-serif;
+
+  font-size: 16px;
+
+  color: #52365d;
+
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease,
+    transform 0.25s ease;
+}
+
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+
+.input-box input {
+  height: 49px;
+
+  padding:
+    0 16px 0 42px;
+}
+
+
+/* =========================================================
+   TEXTAREA
+   ========================================================= */
+
+.input-box textarea {
+  height: 130px;
+
+  padding:
+    15px 16px 14px 42px;
+
+  resize: none;
+
+  line-height: 1.6;
+}
+
+
+/* =========================================================
+   TEXTAREA ICON
+   ========================================================= */
+
+.textarea-icon {
+  top: 27px;
+
+  align-self: flex-start;
+}
+
+
+/* =========================================================
+   PLACEHOLDER
+   ========================================================= */
+
+.input-box input::placeholder,
+.input-box textarea::placeholder {
+  color: #a797aa;
+
+  opacity: 1;
+}
+
+
+/* =========================================================
+   INPUT FOCUS
+   ========================================================= */
+
+.input-box input:focus,
+.input-box textarea:focus {
+  border-color:
+    rgba(196, 61, 143, 0.35);
+
+  background:
+    rgba(255, 255, 255, 0.72);
+
+  box-shadow:
+    0 8px 22px rgba(177, 70, 151, 0.08),
+    0 0 0 3px rgba(205, 65, 145, 0.045);
+
+  transform:
+    translateY(-1px);
+}
+
+
+/* =========================================================
+   SEND BUTTON
+   ========================================================= */
+
+.send-button {
+  position: relative;
+
+  width: 100%;
+
+  height: 49px;
+
+  margin-top: 3px;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 9px;
 
   border: none;
-  border-radius: 10px;
 
-  background: #d63384;
-  color: #fff;
+  border-radius: 25px;
 
-  font-weight: 600;
-  font-size: 1rem;
+  overflow: hidden;
 
   cursor: pointer;
-  transition: .3s;
+
+  font-family:
+    "Poppins",
+    sans-serif;
+
+  font-size: 17px;
+
+  font-weight: 600;
+
+  color: #ffffff;
+
+  background:
+    linear-gradient(105deg,
+      #8c31b7 0%,
+      #b82c9c 45%,
+      #df2f8b 100%);
+
+  box-shadow:
+    0 10px 24px rgba(170, 45, 144, 0.22);
+
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
 }
 
-.contact-form button:hover {
-  background: #b82a6d;
+
+/* =========================================================
+   BUTTON SHINE
+   ========================================================= */
+
+.send-button::before {
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+
+  left: -120%;
+
+  width: 70%;
+
+  height: 100%;
+
+  background:
+    linear-gradient(100deg,
+      transparent,
+      rgba(255, 255, 255, 0.25),
+      transparent);
+
+  transform:
+    skewX(-20deg);
+
+  transition:
+    left 0.65s ease;
 }
 
-/* ==========================================
-   TABLET / MOBILE
-========================================== */
 
-@media (max-width: 768px) {
+.send-button:hover::before {
+  left: 140%;
+}
+
+
+.send-button:hover {
+  transform:
+    translateY(-2px);
+
+  box-shadow:
+    0 14px 30px rgba(170, 45, 144, 0.28);
+}
+
+
+.send-button:active {
+  transform:
+    translateY(0);
+}
+
+
+.send-button span,
+.send-button svg {
+  position: relative;
+
+  z-index: 3;
+}
+
+
+.send-button svg {
+  font-size: 10px;
+
+  transition:
+    transform 0.25s ease;
+}
+
+
+.send-button:hover svg {
+  transform:
+    translate(2px, -1px);
+}
+
+
+/* =========================================================
+   BOTTOM DECORATION
+   ========================================================= */
+
+.bottom-decoration {
+  position: absolute;
+
+  left: 0;
+
+  right: 0;
+
+  bottom: 0;
+
+  width: 100%;
+
+  height: 245px;
+
+  z-index: 2;
+
+  pointer-events: none;
+}
+
+
+/* =========================================================
+   BOTTOM WAVE
+   ========================================================= */
+
+.bottom-wave {
+  position: absolute;
+
+  left: 0;
+
+  bottom: 0;
+
+  width: 100%;
+
+  height: 100%;
+
+  overflow: visible;
+}
+
+
+/* =========================================================
+   MAIN WAVE
+   ========================================================= */
+
+.wave-main {
+  fill:
+    rgba(226, 126, 200, 0.11);
+}
+
+
+/* =========================================================
+   SECOND WAVE
+   ========================================================= */
+
+.wave-secondary {
+  fill:
+    rgba(242, 160, 218, 0.075);
+}
+
+
+/* =========================================================
+   WAVE OUTLINE
+   ========================================================= */
+
+.wave-outline {
+  fill: none;
+
+  stroke:
+    rgba(203, 94, 183, 0.28);
+
+  stroke-width: 1.5;
+}
+
+
+/* =========================================================
+   BOTTOM FLOWER
+   ========================================================= */
+
+.bottom-flower {
+  position: absolute;
+
+  width: 105px;
+  height: 105px;
+
+  object-fit: contain;
+
+  right: 3%;
+
+  bottom: 3px;
+
+  z-index: 5;
+
+  transform:
+    rotate(7deg);
+}
+
+
+/* =========================================================
+   LARGE LAPTOP
+   ========================================================= */
+
+@media (max-width: 1250px) {
+
+  .contact-wrapper {
+    padding-left: 4vw;
+
+    padding-right: 4vw;
+
+    column-gap: 3vw;
+
+    grid-template-columns:
+      minmax(0, 1fr) minmax(480px, 0.95fr);
+  }
+
+
+  .contact-left {
+    padding-top: 28px;
+  }
+
+
+  .contact-title {
+    font-size:
+      clamp(50px, 5vw, 65px);
+  }
+
+
+  .contact-title .title-pink {
+    margin-left: 27px;
+
+    margin-right: 15px;
+
+    padding-right: 24px;
+  }
+
+
+  .contact-details {
+    gap: 12px;
+  }
+
+
+  .contact-detail {
+    padding:
+      13px 10px;
+  }
+
+
+  .contact-icon {
+    width: 36px;
+
+    height: 36px;
+  }
+
+
+  .message-card {
+    width: min(100%, 520px);
+
+    min-height: 500px;
+
+    padding:
+      36px 34px 32px;
+  }
+
+
+  .form-heading h2 {
+    font-size: 26px;
+  }
+
+}
+
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 950px) {
 
   .contact-page {
-    padding: 105px 0 50px;
+    height: auto;
+
+    min-height:
+      calc(100vh - 70px);
+
+    overflow: visible;
   }
 
-  .contact-title,
-  .contact-subtitle {
-    width: calc(100% - 32px);
+
+  .contact-wrapper {
+    height: auto;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 45px;
+
+    padding:
+      45px 7vw 270px;
   }
 
-  .contact-container {
-    width: calc(100% - 32px);
-    max-width: none;
 
-    grid-template-columns: 1fr;
-    gap: 24px;
+  .contact-left {
+    padding-top: 10px;
+
+    max-width: 720px;
   }
 
-  .contact-card,
-  .contact-form {
-    padding: 22px;
+
+  .contact-title {
+    font-size:
+      clamp(48px, 8vw, 65px);
   }
 
-  .social-icons {
-    justify-content: center;
+
+  .contact-title .title-pink {
+    margin-right: 15px;
+
+    padding-right: 24px;
   }
 
-  .contact-form button {
+
+  .contact-details {
+    max-width: 720px;
+  }
+
+
+  .contact-right {
+    justify-content: flex-start;
+
+    padding-top: 0;
+  }
+
+
+  .message-card {
     width: 100%;
+
+    max-width: 580px;
+
+    min-height: 500px;
+
+    padding:
+      38px 36px 34px;
   }
+
+
+  .bottom-decoration {
+    height: 190px;
+  }
+
+
+  .bottom-flower {
+    width: 80px;
+
+    height: 80px;
+
+    right: 4%;
+  }
+
 }
 
-/* ==========================================
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 650px) {
+
+  .contact-page {
+    margin-top: 65px;
+
+    min-height:
+      calc(100vh - 65px);
+  }
+
+
+  .contact-wrapper {
+    padding:
+      35px 22px 215px;
+
+    gap: 38px;
+  }
+
+
+  .contact-left {
+    padding-top: 0;
+  }
+
+
+  .contact-left::before {
+    width: 220px;
+
+    height: 220px;
+
+    left: -90px;
+
+    top: 15px;
+  }
+
+
+  /* =====================================================
+     MOBILE CONTACT HEADING
+     ===================================================== */
+
+  .contact-title {
+    width: 100%;
+
+    font-size: 48px;
+
+    letter-spacing: -2px;
+
+    line-height: 0.94;
+
+    overflow: visible;
+  }
+
+
+  .contact-title .title-dark {
+    letter-spacing: -2px;
+
+    overflow: visible;
+  }
+
+
+  .contact-title .title-pink {
+    margin-left: 20px;
+
+    margin-right: 10px;
+
+    padding-right: 18px;
+
+    letter-spacing: -2.1px;
+
+    width: fit-content;
+
+    min-width: max-content;
+
+    overflow: visible;
+  }
+
+
+  .contact-title .title-pink::after {
+    bottom: -8px;
+
+    width: 72%;
+
+    height: 5px;
+  }
+
+
+  .contact-title .title-pink::before {
+    right: 0;
+
+    top: -9px;
+
+    font-size: 10px;
+  }
+
+
+  .contact-label {
+    font-size: 8px;
+
+    letter-spacing: 2.2px;
+
+    padding:
+      6px 11px;
+  }
+
+
+  .contact-description {
+    margin:
+      25px 0 30px;
+
+    font-size: 10px;
+
+    line-height: 1.8;
+  }
+
+
+  .contact-description::before {
+    width: 20px;
+
+    margin-right: 7px;
+  }
+
+
+  .contact-details {
+    width: 100%;
+
+    max-width: 100%;
+
+    margin-left: 0;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 11px;
+  }
+
+
+  .contact-detail {
+    width: 100%;
+
+    padding:
+      13px 12px;
+
+    border-radius: 15px;
+  }
+
+
+  .contact-icon {
+    width: 36px;
+
+    height: 36px;
+
+    border-radius: 12px;
+  }
+
+
+  .contact-detail-content h3 {
+    font-size: 14px;
+  }
+
+
+  .contact-detail-content a {
+    font-size: 11px;
+  }
+
+  .contact-detail-content p {
+    font-size: 10px;
+  }
+
+
+  .lets-connect {
+    margin-top: 28px;
+
+    width: 275px;
+
+    height: 80px;
+  }
+
+
+  .lets-connect-text {
+    font-size: 22px;
+  }
+
+
+  .lets-connect-heart {
+    font-size: 29px;
+  }
+
+
+  .lets-connect-line {
+    width: 280px;
+  }
+
+
+  /* =====================================================
+     MOBILE MESSAGE CARD
+     ===================================================== */
+
+  .message-card {
+    width: 100%;
+
+    min-height: 0;
+
+    padding:
+      30px 20px 24px;
+
+    border-radius:
+      26px 15px 29px 18px;
+  }
+
+
+  .message-card::before {
+    width: 130px;
+
+    height: 130px;
+
+    right: -38px;
+
+    top: -38px;
+  }
+
+
+  .message-card::after {
+    width: 100px;
+
+    height: 100px;
+
+    left: -35px;
+
+    bottom: -30px;
+  }
+
+
+  .form-flower {
+    width: 62px;
+
+    height: 62px;
+
+    right: -14px;
+
+    top: -28px;
+  }
+
+
+  .card-flower-one {
+    width: 55px;
+
+    height: 55px;
+
+    left: -25px;
+
+    top: 24px;
+
+    opacity: 0.62;
+  }
+
+
+  .card-flower-two {
+    width: 50px;
+
+    height: 50px;
+
+    right: -20px;
+
+    bottom: 18px;
+
+    opacity: 0.58;
+  }
+
+
+  .form-heading {
+    margin-bottom: 20px;
+  }
+
+
+  .form-heading h2 {
+    font-size: 26px;
+  }
+
+
+  .form-heading p {
+    font-size: 11px;
+  }
+
+
+  .input-box input {
+    height: 46px;
+  }
+
+
+  .input-box textarea {
+    height: 115px;
+  }
+
+
+  .send-button {
+    height: 46px;
+    font-size: 13px;
+  }
+
+
+  .bottom-decoration {
+    height: 150px;
+  }
+
+
+  .bottom-flower {
+    width: 65px;
+
+    height: 65px;
+
+    right: 2%;
+
+    bottom: 4px;
+  }
+
+}
+
+
+/* =========================================================
    SMALL MOBILE
-========================================== */
+   ========================================================= */
 
-@media (max-width: 480px) {
+@media (max-width: 400px) {
 
-  .contact-page {
-    padding: 95px 0 45px;
+  .contact-wrapper {
+    padding-left: 18px;
+
+    padding-right: 18px;
   }
 
-  .contact-title,
-  .contact-subtitle,
-  .contact-container {
-    width: calc(100% - 24px);
-  }
-
-  .contact-card,
-  .contact-form {
-    padding: 20px;
-  }
 
   .contact-title {
-    font-size: 2rem;
+    font-size: 42px;
+
+    letter-spacing: -1.7px;
   }
 
-  .contact-subtitle {
-    margin-bottom: 30px;
+
+  .contact-title .title-dark {
+    letter-spacing: -1.7px;
   }
 
-  .contact-item {
-    gap: 10px;
+
+  .contact-title .title-pink {
+    margin-left: 18px;
+
+    margin-right: 8px;
+
+    padding-right: 15px;
+
+    letter-spacing: -1.9px;
   }
 
-  .contact-item span {
-    font-size: .9rem;
+
+  .contact-title .title-pink::before {
+    right: 0;
+
+    top: -8px;
+
+    font-size: 9px;
   }
 
-  .social-icons-section h3 {
-    text-align: center;
+
+  .contact-description {
+    font-size: 10px;
   }
 
-  .icon {
-    width: 48px;
-    height: 48px;
-  }
-}
 
-/* ==========================================
-   VERY SMALL MOBILE
-========================================== */
-
-@media (max-width: 360px) {
-
-  .contact-page {
-    padding: 90px 0 40px;
+  .contact-detail {
+    padding:
+      12px 10px;
   }
 
-  .contact-title,
-  .contact-subtitle,
-  .contact-container {
-    width: calc(100% - 18px);
+
+  .message-card {
+    padding:
+      26px 16px 21px;
   }
 
-  .contact-title {
-    font-size: 1.8rem;
+
+  .message-card::before {
+    width: 105px;
+
+    height: 105px;
+
+    right: -30px;
+
+    top: -30px;
   }
 
-  .contact-card,
-  .contact-form {
-    padding: 16px;
+
+  .message-card::after {
+    width: 80px;
+
+    height: 80px;
+
+    left: -28px;
+
+    bottom: -24px;
   }
 
-  .contact-item span,
-  .contact-subtitle {
-    font-size: .85rem;
+
+  .form-flower {
+    width: 55px;
+
+    height: 55px;
+
+    right: -11px;
+
+    top: -24px;
   }
+
+
+  .card-flower-one {
+    width: 45px;
+
+    height: 45px;
+
+    left: -20px;
+  }
+
+
+  .card-flower-two {
+    width: 43px;
+
+    height: 43px;
+
+    right: -17px;
+  }
+
+
+  .form-heading h2 {
+    font-size: 24px;
+  }
+
+
+  .lets-connect-text {
+    font-size: 22px;
+  }
+
+
+  .lets-connect-heart {
+    font-size: 28px;
+  }
+
 }

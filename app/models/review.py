@@ -6,8 +6,9 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
 )
-from sqlalchemy.dialects.mysql import INTEGER
+
 from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship
 
 from app.database import Base
 
@@ -16,14 +17,14 @@ class Review(Base):
     __tablename__ = "reviews"
 
     id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         primary_key=True,
         index=True,
         autoincrement=True,
     )
 
     provider_id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         ForeignKey(
             "providers.id",
             ondelete="CASCADE",
@@ -33,7 +34,7 @@ class Review(Base):
     )
 
     service_id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         ForeignKey(
             "services.id",
             ondelete="CASCADE",
@@ -42,10 +43,14 @@ class Review(Base):
         index=True,
     )
 
-    # Keep this without a foreign key temporarily.
-    # Guest reviews send user_id as null.
+    # Registered users are linked to users.id.
+    # Guest reviews can still keep user_id as NULL.
     user_id = Column(
         Integer,
+        ForeignKey(
+            "users.id",
+            ondelete="SET NULL",
+        ),
         nullable=True,
         index=True,
     )
@@ -69,4 +74,12 @@ class Review(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+    )
+
+    # One review can contain multiple uploaded images.
+    images = relationship(
+        "ReviewImage",
+        back_populates="review",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )

@@ -4,11 +4,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+
 from app.models.provider import Provider
+from app.models.service import Service
+from app.models.rag_document import RagDocument
+
 from app.services.provider_deletion import utc_now_naive
+from app.services.rag_index_service import index_service
+from app.models.provider_certification import ProviderCertification
+
 from app.schemas.provider_schema import (
     ProviderRegisterSchema,
-    ProviderUpdateSchema
+    ProviderUpdateSchema,
+    ProviderCertificationCreate,
 )
 
 router = APIRouter()
@@ -104,8 +112,6 @@ def register_provider(
 
         profile_image=provider.profile_image,
 
-        # Every newly registered provider
-        # must wait for admin approval.
         status="pending"
     )
 
@@ -113,12 +119,161 @@ def register_provider(
     db.commit()
     db.refresh(new_provider)
 
+    # No RAG indexing here because provider has no service yet.
+    # RAG indexing happens when the service is created.
+
     return {
         "success": True,
         "message": "Provider registered successfully",
         "provider_id": new_provider.id,
         "provider": new_provider
     }
+
+
+# =========================================================
+# ADD PROVIDER CERTIFICATION
+# =========================================================
+
+@router.post("/{provider_id}/certifications")
+def add_provider_certification(
+    provider_id: int,
+    certification: ProviderCertificationCreate,
+    db: Session = Depends(get_db),
+):
+    """
+    Save a certification URL that has already been uploaded to Cloudinary.
+
+    The actual file upload is handled by:
+        POST /api/v1/upload
+
+    This endpoint only stores the returned Cloudinary secure URL
+    against the provider.
+    """
+
+    provider = (
+        db.query(Provider)
+        .filter(Provider.id == provider_id)
+        .first()
+    )
+
+    if not provider:
+        raise HTTPException(
+            status_code=404,
+            detail="Provider not found",
+        )
+
+    file_url = str(
+        certification.file_url or ""
+    ).strip()
+
+    if not file_url:
+        raise HTTPException(
+            status_code=400,
+            detail="Certification file URL is required.",
+        )
+
+    file_name = None
+
+    if certification.file_name:
+        file_name = str(
+            certification.file_name
+        ).strip() or None
+
+    new_certification = ProviderCertification(
+        provider_id=provider_id,
+        file_url=file_url,
+        file_name=file_name,
+    )
+
+    db.add(new_certification)
+    db.commit()
+    db.refresh(new_certification)
+
+    return {
+        "success": True,
+        "message": "Certification saved successfully",
+        "data": {
+            "id": new_certification.id,
+            "provider_id": new_certification.provider_id,
+            "file_url": new_certification.file_url,
+            "file_name": new_certification.file_name,
+            "uploaded_at": new_certification.uploaded_at,
+        },
+    }
+
+
+# =========================================================
+# GET PROVIDER CERTIFICATIONS
+# =========================================================
+
+@router.get("/{provider_id}/certifications")
+def get_provider_certifications(
+    provider_id: int,
+    db: Session = Depends(get_db),
+):
+    """
+    Return all certification files saved for one provider.
+    """
+
+    provider = (
+        db.query(Provider)
+        .filter(Provider.id == provider_id)
+        .first()
+    )
+
+    if not provider:
+        raise HTTPException(
+            status_code=404,
+            detail="Provider not found",
+        )
+
+    certifications = (
+        db.query(ProviderCertification)
+        .filter(
+            ProviderCertification.provider_id == provider_id
+        )
+        .order_by(ProviderCertification.id.asc())
+        .all()
+    )
+
+    return {
+        "success": True,
+        "data": [
+            {
+                "id": certification.id,
+                "provider_id": certification.provider_id,
+                "file_url": certification.file_url,
+                "file_name": certification.file_name,
+                "uploaded_at": certification.uploaded_at,
+            }
+            for certification in certifications
+        ],
+    }
+
+
+# =========================================================
+# GET PROVIDER ACCOUNT
+# INCLUDING SOFT-DELETED ACCOUNTS
+# =========================================================
+
+@router.get("/account/{provider_id}")
+def get_provider_account(
+    provider_id: int,
+    db: Session = Depends(get_db),
+):
+    provider = db.query(
+        Provider
+    ).filter(
+        Provider.id == provider_id
+    ).first()
+
+    if not provider:
+        raise HTTPException(
+            status_code=404,
+            detail="Provider account not found"
+        )
+
+    return provider
 
 
 # =========================================================
@@ -132,8 +287,6 @@ def get_providers(
     db: Session = Depends(get_db)
 ):
 
-    # Public provider lists must immediately hide
-    # accounts that requested deletion.
     query = db.query(Provider).filter(
         Provider.deletion_requested_at.is_(None)
     )
@@ -229,8 +382,14 @@ def update_provider(
         exclude_unset=True
     )
 
-    # Normalize email if it is being updated.
-    if "email" in update_data and update_data["email"] is not None:
+    # -----------------------------------------------------
+    # NORMALIZE EMAIL
+    # -----------------------------------------------------
+
+    if (
+        "email" in update_data
+        and update_data["email"] is not None
+    ):
 
         clean_email = str(
             update_data["email"]
@@ -253,6 +412,10 @@ def update_provider(
 
         update_data["email"] = clean_email
 
+    # -----------------------------------------------------
+    # UPDATE PROVIDER FIELDS
+    # -----------------------------------------------------
+
     for field, value in update_data.items():
         setattr(
             existing,
@@ -262,6 +425,41 @@ def update_provider(
 
     db.commit()
     db.refresh(existing)
+
+    # -----------------------------------------------------
+    # REFRESH ALL RAG DOCUMENTS FOR THIS PROVIDER
+    # -----------------------------------------------------
+
+    services = (
+        db.query(Service)
+        .filter(
+            Service.provider_id == provider_id
+        )
+        .all()
+    )
+
+    for service in services:
+
+        try:
+            index_service(
+                db=db,
+                service=service
+            )
+
+            print(
+                f"RAG document refreshed for service "
+                f"{service.id} after provider update"
+            )
+
+        except Exception as error:
+
+            db.rollback()
+
+            print(
+                f"RAG refresh failed for service "
+                f"{service.id} after provider update:",
+                repr(error)
+            )
 
     return {
         "success": True,
@@ -294,19 +492,45 @@ def delete_provider(
             detail="Provider not found"
         )
 
-    # Hide immediately from Explore/public APIs,
-    # but keep the database record for 30 days
-    # so login during the grace period can restore it.
+    # -----------------------------------------------------
+    # SOFT DELETE PROVIDER
+    # -----------------------------------------------------
+
     if provider.deletion_requested_at is None:
 
         requested_at = utc_now_naive()
 
         provider.deletion_requested_at = requested_at
+        provider.deletion_source = "provider"
 
         provider.permanent_delete_at = (
             requested_at
             + timedelta(days=30)
         )
+
+        # -------------------------------------------------
+        # REMOVE PROVIDER'S SERVICES FROM RAG IMMEDIATELY
+        # -------------------------------------------------
+
+        service_ids = [
+            row[0]
+            for row in (
+                db.query(Service.id)
+                .filter(
+                    Service.provider_id == provider_id
+                )
+                .all()
+            )
+        ]
+
+        if service_ids:
+
+            db.query(RagDocument).filter(
+                RagDocument.document_type == "service",
+                RagDocument.source_id.in_(service_ids)
+            ).delete(
+                synchronize_session=False
+            )
 
         db.commit()
         db.refresh(provider)

@@ -45,6 +45,11 @@ export default function ChatBot() {
   const closeChatbot = () => {
     setIsOpen(false);
 
+    // Stop any ongoing chatbot voice when closing
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+
     // Show text again for a few seconds
     setShowLauncherText(true);
   };
@@ -64,38 +69,34 @@ export default function ChatBot() {
   return (
     <>
       {/* =========================================
-    FLOATING NARISAKHI ICON
-========================================= */}
+          FLOATING NARISAKHI ICON
+      ========================================= */}
 
-<button
-  type="button"
-  className={`ask-narisakhi-launcher ${
-    !isOpen && showLauncherText
-      ? "launcher-expanded"
-      : "launcher-icon-only"
-  }`}
-  onClick={() => {
-    if (!isOpen) {
-      setIsOpen(true);
-      setShowLauncherText(false);
-    }
-  }}
-  aria-label="Ask NariSakhi AI"
->
-  <span className="ask-narisakhi-logo">
-    <img
-      src={nariSakhiIcon}
-      alt="NariSakhi"
-    />
-  </span>
+      <button
+        type="button"
+        className={`ask-narisakhi-launcher ${
+          !isOpen && showLauncherText
+            ? "launcher-expanded"
+            : "launcher-icon-only"
+        }`}
+        onClick={openChatbot}
+        aria-label="Ask NariSakhi AI"
+      >
+        <span className="ask-narisakhi-logo">
+          <img
+            src={nariSakhiIcon}
+            alt="NariSakhi"
+          />
+        </span>
 
-  {/* Text ONLY when chatbot is closed */}
-  {!isOpen && showLauncherText && (
-    <span className="ask-narisakhi-label label-visible">
-      Ask NariSakhi AI
-    </span>
-  )}
-</button>
+        {/* Text ONLY when chatbot is closed */}
+        {!isOpen && showLauncherText && (
+          <span className="ask-narisakhi-label label-visible">
+            Ask NariSakhi AI
+          </span>
+        )}
+      </button>
+
       {/* =========================================
           CHATBOT WINDOW
           OPENS AT TOP-RIGHT
@@ -119,3 +120,4 @@ export default function ChatBot() {
     </>
   );
 }
+

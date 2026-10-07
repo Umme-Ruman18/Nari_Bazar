@@ -1,3 +1,4 @@
+from app.models.review_image import ReviewImage
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -6,13 +7,38 @@ from app.database import get_db
 from app.models.provider import Provider
 from app.models.review import Review
 from app.models.service import Service
-from app.schemas.review import ReviewCreate, ReviewUpdate
+from app.models.user_profile import UserProfile
+from app.schemas.review_schema import ReviewCreate, ReviewUpdate
 
 
 router = APIRouter()
 
 
-def serialize_review(review: Review) -> dict:
+def serialize_review(db: Session, review: Review) -> dict:
+    profile_photo_url = None
+
+    if review.user_id is not None:
+        user_profile = (
+            db.query(UserProfile)
+            .filter(UserProfile.user_id == review.user_id)
+            .first()
+        )
+
+        if user_profile is not None:
+            profile_photo_url = user_profile.profile_photo_url
+
+    review_images = (
+        db.query(ReviewImage)
+        .filter(ReviewImage.review_id == review.id)
+        .order_by(ReviewImage.id.asc())
+        .all()
+    )
+
+    photos = [
+        image.image_url
+        for image in review_images
+    ]
+
     return {
         "id": review.id,
         "provider_id": review.provider_id,
@@ -22,8 +48,11 @@ def serialize_review(review: Review) -> dict:
         "rating": review.rating,
         "review": review.review,
         "created_at": review.created_at,
+        "profile_photo_url": profile_photo_url,
+        "profile_image": profile_photo_url,
+        "photos": photos,
+        "photo_urls": photos,
     }
-
 
 def rating_summary(
     db: Session,
@@ -126,9 +155,20 @@ def create_review(
     try:
         db.add(new_review)
 
-        # Push INSERT before calculating provider
-        # statistics, while keeping the same transaction.
+        # Flush first so new_review.id is available for review_images rows.
         db.flush()
+
+        # Save uploaded review image URLs.
+        for image_url in data.photos:
+            if not image_url:
+                continue
+
+            db.add(
+                ReviewImage(
+                    review_id=new_review.id,
+                    image_url=image_url,
+                )
+            )
 
         sync_provider_rating(
             db,
@@ -157,7 +197,7 @@ def create_review(
     return {
         "success": True,
         "message": "Review added successfully",
-        "data": serialize_review(new_review),
+        "data": serialize_review(db, new_review),
         "service_summary": rating_summary(
             db,
             service_id=data.service_id,
@@ -221,7 +261,7 @@ def get_service_reviews(
     return {
         "success": True,
         "data": [
-            serialize_review(item)
+            serialize_review(db, item)
             for item in reviews
         ],
         "summary": summary,
@@ -280,7 +320,7 @@ def get_provider_reviews(
     return {
         "success": True,
         "data": [
-            serialize_review(item)
+            serialize_review(db, item)
             for item in reviews
         ],
         "summary": summary,
@@ -414,7 +454,7 @@ def update_review(
         "message": (
             "Review updated successfully"
         ),
-        "data": serialize_review(review),
+        "data": serialize_review(db, review),
         "service_summary": rating_summary(
             db,
             service_id=review.service_id,

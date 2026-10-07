@@ -1,34 +1,36 @@
 from sqlalchemy import (
     Column,
+    Integer,
     String,
     Text,
     TIMESTAMP,
     ForeignKey,
     text,
 )
-from sqlalchemy.dialects.mysql import INTEGER
+from sqlalchemy.sql import func
+
 from app.database import Base
 
 
 class Enquiry(Base):
     __tablename__ = "enquiries"
 
-    id = Column(INTEGER(unsigned=True), primary_key=True, index=True)
+    id = Column(Integer, primary_key=True, index=True)
 
     provider_id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         ForeignKey("providers.id"),
         nullable=False
     )
 
     service_id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         ForeignKey("services.id"),
         nullable=True
     )
 
     user_id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         ForeignKey("users.id"),
         nullable=True
     )
@@ -47,12 +49,11 @@ class Enquiry(Base):
 
     created_at = Column(
         TIMESTAMP,
-        server_default=text("CURRENT_TIMESTAMP")
+        server_default=func.now()
     )
 
     updated_at = Column(
         TIMESTAMP,
-        server_default=text(
-            "CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
-        )
+        server_default=func.now(),
+        onupdate=func.now()
     )

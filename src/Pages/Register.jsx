@@ -1,7 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/api";
+import { showToast } from "../Components/Toast/toastBus";
+import {
+  Mail,
+  MailCheck,
+  CheckCircle,
+  ShieldCheck,
+  User,
+  Phone,
+  MapPin,
+  Hash,
+} from "lucide-react";
 import "./Register.css";
 
 // ---------------------------------------------------------------------
@@ -25,6 +36,30 @@ const STATIC_CATEGORIES = [
   { id: 10, name: "Others" },
 ];
 
+// Step 4 — Identity Verification document types.
+const ID_TYPE_OPTIONS = ["Aadhaar", "PAN Card", "Voter ID"];
+
+// Portfolio upload cap + how many small preview thumbnails show per "page"
+// (arrows step between pages — no scrolling).
+const MAX_PORTFOLIO_IMAGES = 12;
+const PORTFOLIO_THUMBS_PER_PAGE = 4;
+
+
+// Sub-categories shown as chips once a Core Trade Skill Classification
+// (category) is selected. Keyed by category NAME (not id) because real
+// category ids come from the backend /categories/ endpoint and can differ
+// from the static fallback ids above. Matching on name keeps this working
+// regardless of what id the backend assigns.
+const SUBCATEGORIES_MAP = {
+  "Beauty & Wellness": ["Home parlour", "Threading", "Waxing", "Facials", "Skincare"],
+  "Mehendi & Bridal": ["Bridal mehndi", "Party mehndi", "Arabic designs"],
+  "Tailoring & Fashion": ["Blouse stitching", "Alterations", "Custom clothing"],
+  "Food & Catering": ["Tiffin services", "Homemade pickles", "Catering for events"],
+  "Education & Tutoring": ["School subject tuition", "Spoken English", "Computer basics"],
+  "Yoga & Fitness": ["Home yoga sessions", "Diet counselling", "Aerobics"],
+  "Home Services": ["Cleaning", "Cooking", "Babysitting", "Elderly care"],
+  "Arts & Crafts": ["Handmade jewellery", "Pottery", "Painting classes"],
+};
 
 const sortCategoriesWithOthersLast = (items = []) => {
   return [...items].sort((a, b) => {
@@ -42,6 +77,53 @@ const sortCategoriesWithOthersLast = (items = []) => {
     });
   });
 };
+
+// ---------------------------------------------------------------------
+// Icon confirmation popup — used for moments that should stay on screen until
+// the user acknowledges them (OTP Sent, Email Verified, Account Created),
+// unlike toasts which auto-dismiss. Reuses the app's existing
+// .popup-overlay / .confirm-popup glass theme; its extra styling
+// (.icon-confirm-popup / .icon-popup-icon-wrap / etc.) lives in Register.css.
+// ---------------------------------------------------------------------
+
+const POPUP_ICONS = {
+  mail: <MailCheck className="popup-icon" size={48} strokeWidth={1.8} />,
+  verified: <ShieldCheck className="popup-icon" size={48} strokeWidth={1.8} />,
+  success: <CheckCircle className="popup-icon" size={48} strokeWidth={1.8} />,
+};
+
+function ConfirmPopup({
+  icon = "success",
+  title,
+  message,
+  buttonLabel = "OK",
+  onClose,
+}) {
+  return (
+    <div className="popup-overlay icon-popup-overlay">
+      <div className="confirm-popup icon-confirm-popup">
+        <div className="icon-popup-icon-wrap">
+          {POPUP_ICONS[icon] || POPUP_ICONS.success}
+        </div>
+
+        {title && <h3>{title}</h3>}
+
+        {message && <p>{message}</p>}
+
+        <div className="popup-buttons icon-popup-buttons">
+          <button
+            type="button"
+            className="popup-confirm"
+            onClick={onClose}
+            autoFocus
+          >
+            {buttonLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Register() {
   const [showConfirmPopup, setShowConfirmPopup] =
@@ -113,6 +195,67 @@ function Register() {
   const [categories, setCategories] =
     useState(sortCategoriesWithOthersLast(STATIC_CATEGORIES));
 
+  // Custom sub-categories the provider types in themselves, keyed by
+  // category name, e.g. { "Food & Catering": ["Live counters"] }.
+  // These merge with SUBCATEGORIES_MAP for display so newly-added ones
+  // show up as chips immediately for that category.
+  const [
+    customSubcategories,
+    setCustomSubcategories,
+  ] = useState(() => {
+    try {
+      const saved = localStorage.getItem("naribazar_custom_subcategories");
+      return saved ? JSON.parse(saved) : {};
+    } catch (error) {
+      console.error("Failed to load custom sub-categories:", error);
+      return {};
+    }
+  });
+
+  // Persist provider-added sub-categories in the browser until the backend
+  // team connects this to the database. This lets another provider on the
+  // same browser see the manually-added option again.
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "naribazar_custom_subcategories",
+        JSON.stringify(customSubcategories)
+      );
+    } catch (error) {
+      console.error("Failed to save custom sub-categories:", error);
+    }
+  }, [customSubcategories]);
+
+  const [
+    showAddSubcategoryInput,
+    setShowAddSubcategoryInput,
+  ] = useState(false);
+
+  const [
+    newSubcategoryText,
+    setNewSubcategoryText,
+  ] = useState("");
+
+  // Custom dropdown state + keyboard navigation
+  const [openDropdown, setOpenDropdown] = useState(null);
+  const [activeDropdownIndex, setActiveDropdownIndex] = useState(0);
+
+  // Close Category/Sub-category dropdowns when clicking outside.
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (!event.target.closest(".custom-dropdown")) {
+        setOpenDropdown(null);
+        setActiveDropdownIndex(0);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, []);
+
   // ---------------- PROVIDER DATA ----------------
 
   const [providerData, setProviderData] =
@@ -126,16 +269,82 @@ function Register() {
       otp_code: "",
 
       category: "",
+      subcategories: [],
 
       branch_title: "",
       service_bio: "",
 
       cover_image: null,
       portfolio_images: [],
+      certification_files: [],
 
       id_type: "",
       id_document: null,
     });
+
+  // ---------------- PORTFOLIO PREVIEW (Step 3) ----------------
+  // Small thumbnail row, paged with arrows (no scrolling). Object URLs are
+  // memoized against the file list and revoked on change/unmount to avoid
+  // leaking blob URLs.
+  const [portfolioPreviewPage, setPortfolioPreviewPage] = useState(0);
+
+  // How many thumbnails fit in one row — matches the CSS breakpoints for
+  // .portfolio-preview-track so the row never wraps to a second line.
+  const [portfolioThumbsPerPage, setPortfolioThumbsPerPage] = useState(
+    PORTFOLIO_THUMBS_PER_PAGE
+  );
+
+  useEffect(() => {
+    const computeThumbsPerPage = () => {
+      const width = window.innerWidth;
+      if (width <= 420) return 2;
+      if (width <= 600) return 3;
+      return PORTFOLIO_THUMBS_PER_PAGE;
+    };
+
+    const handleResize = () =>
+      setPortfolioThumbsPerPage(computeThumbsPerPage());
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const portfolioPreviewUrls = useMemo(
+    () =>
+      providerData.portfolio_images.map((file) =>
+        URL.createObjectURL(file)
+      ),
+    [providerData.portfolio_images]
+  );
+
+  useEffect(() => {
+    return () => {
+      portfolioPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [portfolioPreviewUrls]);
+
+  const portfolioTotalPages = Math.max(
+    1,
+    Math.ceil(
+      providerData.portfolio_images.length / portfolioThumbsPerPage
+    )
+  );
+
+  useEffect(() => {
+    setPortfolioPreviewPage((prev) =>
+      Math.min(prev, portfolioTotalPages - 1)
+    );
+  }, [portfolioTotalPages]);
+
+  const removePortfolioImage = (index) => {
+    setProviderData((prev) => ({
+      ...prev,
+      portfolio_images: prev.portfolio_images.filter(
+        (_, i) => i !== index
+      ),
+    }));
+  };
 
   // ---------------- ERROR / TOUCHED TRACKING ----------------
 
@@ -159,6 +368,11 @@ function Register() {
         max_price: "",
       },
     ]);
+  };
+
+  const removePackage = (index) => {
+    if (packages.length <= 1) return;
+    setPackages((prev) => prev.filter((_, i) => i !== index));
   };
 
   // ==================================================================
@@ -228,6 +442,14 @@ function Register() {
         "Full name is mandatory";
     }
 
+    if (!providerData.phone.trim()) {
+      errs.phone =
+        "Phone number is mandatory";
+    } else if (!/^\d{10}$/.test(providerData.phone.trim())) {
+      errs.phone =
+        "Enter a valid 10-digit phone number";
+    }
+
     if (!providerData.email.trim()) {
       errs.email =
         "Email address is mandatory";
@@ -268,12 +490,32 @@ function Register() {
     return errs;
   };
 
+  const getSelectedCategoryName = (categoryId) =>
+    categories.find(
+      (cat) => String(cat.id) === String(categoryId)
+    )?.name;
+
   const step3Errors = () => {
     const errs = {};
 
     if (!providerData.category) {
       errs.category =
         "Category is mandatory";
+    }
+
+    const selectedCategoryName =
+      getSelectedCategoryName(
+        providerData.category
+      );
+
+    if (
+      selectedCategoryName &&
+      (!providerData.subcategories ||
+        providerData.subcategories
+          .length === 0)
+    ) {
+      errs.subcategories =
+        "Select at least one sub-category";
     }
 
     if (!providerData.cover_image) {
@@ -458,14 +700,6 @@ function Register() {
     }
   };
 
-  const [showModal, setShowModal] =
-    useState(false);
-
-  const [
-    modalMessage,
-    setModalMessage,
-  ] = useState("");
-
   const [otpTimer, setOtpTimer] =
     useState(0);
 
@@ -474,10 +708,10 @@ function Register() {
     const seconds = totalSeconds % 60;
 
     if (seconds === 0) {
-      return `${minutes} mnts`;
+      return `${minutes} mins`;
     }
 
-    return `${minutes} mnts ${seconds} secs`;
+    return `${minutes} mins ${seconds} secs`;
   };
 
   const [submitting, setSubmitting] =
@@ -531,11 +765,18 @@ function Register() {
   }, []);
 
   // Upload one file using the backend /api/v1/upload endpoint.
-  const uploadFile = async (file) => {
+  // The backend forwards the file directly to Cloudinary and returns the
+  // secure Cloudinary URL. `folder` decides where the file is stored.
+  const uploadFile = async (file, folder) => {
     if (!file) return null;
+
+    if (!folder) {
+      throw new Error("Upload folder is required.");
+    }
 
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("folder", folder);
 
     const response = await api.post(
       "/upload",
@@ -548,11 +789,13 @@ function Register() {
       }
     );
 
-    const url = response.data?.url;
+    const url =
+      response.data?.secure_url ||
+      response.data?.url;
 
     if (!url) {
       throw new Error(
-        "Upload succeeded but file URL was not returned."
+        "Upload succeeded but Cloudinary file URL was not returned."
       );
     }
 
@@ -577,7 +820,7 @@ function Register() {
 
     try {
       const response = await api.post(
-        "/auth/send-otp",
+        "/auth/send-otp?register_as=user",
         {
           email: cleanEmail,
         }
@@ -586,9 +829,35 @@ function Register() {
       const data = response.data || {};
 
       if (!data.success) {
-        alert(
+        if (data.conflict_role === "provider") {
+          showToast(
+            data.message ||
+              "You are already registered as a provider with this email. Please use a different email to register as a user.",
+            "warning",
+            4000,
+            "warning"
+          );
+          return;
+        }
+
+        if (data.conflict_role === "user") {
+          showToast(
+            data.message ||
+              "An account already exists with this email. Please login.",
+            "warning",
+            3200,
+            "warning"
+          );
+          navigate("/login");
+          return;
+        }
+
+        showToast(
           data.message ||
-            "Unable to send OTP."
+            "Unable to send OTP.",
+          "error",
+          3200,
+          "error"
         );
         return;
       }
@@ -603,21 +872,25 @@ function Register() {
       setUserOtpStage("sent");
       setOtpTimer(300);
 
-      setModalMessage(
-        "OTP sent to your email successfully."
-      );
-
-      setShowModal(true);
+      setIconPopup({
+        icon: "mail",
+        title: "OTP Sent",
+        message:
+          "We've sent a 6-digit verification code to your email. Please check your inbox.",
+      });
     } catch (error) {
       console.error(
         "User OTP send error:",
         error
       );
 
-      alert(
+      showToast(
         error.response?.data?.detail ||
           error.response?.data?.message ||
-          "Unable to send OTP."
+          "Unable to send OTP.",
+        "error",
+        3200,
+        "error"
       );
     }
   };
@@ -629,15 +902,18 @@ function Register() {
       userData.email.trim().toLowerCase();
 
     if (!isEmailValid(cleanEmail)) {
-      alert(
-        "Please enter a valid email address."
+      showToast(
+        "Please enter a valid email address.",
+        "warning",
+        3200,
+        "warning"
       );
       return;
     }
 
     try {
       const response = await api.post(
-        "/auth/send-otp",
+        "/auth/send-otp?register_as=user",
         {
           email: cleanEmail,
         }
@@ -646,9 +922,35 @@ function Register() {
       const data = response.data || {};
 
       if (!data.success) {
-        alert(
+        if (data.conflict_role === "provider") {
+          showToast(
+            data.message ||
+              "You are already registered as a provider with this email. Please use a different email to register as a user.",
+            "warning",
+            4000,
+            "warning"
+          );
+          return;
+        }
+
+        if (data.conflict_role === "user") {
+          showToast(
+            data.message ||
+              "An account already exists with this email. Please login.",
+            "warning",
+            3200,
+            "warning"
+          );
+          navigate("/login");
+          return;
+        }
+
+        showToast(
           data.message ||
-            "Unable to resend OTP."
+            "Unable to resend OTP.",
+          "error",
+          3200,
+          "error"
         );
         return;
       }
@@ -661,21 +963,25 @@ function Register() {
       setUserOtpStage("sent");
       setOtpTimer(300);
 
-      setModalMessage(
-        "A new OTP was sent to your email."
-      );
-
-      setShowModal(true);
+      setIconPopup({
+        icon: "mail",
+        title: "OTP Sent",
+        message:
+          "A new 6-digit verification code was sent to your email.",
+      });
     } catch (error) {
       console.error(
         "User OTP resend error:",
         error
       );
 
-      alert(
+      showToast(
         error.response?.data?.detail ||
           error.response?.data?.message ||
-          "Unable to resend OTP."
+          "Unable to resend OTP.",
+        "error",
+        3200,
+        "error"
       );
     }
   };
@@ -716,19 +1022,32 @@ function Register() {
         verifyResponse.data || {};
 
       if (!verifyData.success) {
-        alert(
+        showToast(
           verifyData.message ||
-            "Invalid OTP."
+            "Invalid OTP.",
+          "error",
+          3200,
+          "invalid"
         );
         return;
       }
 
-      if (
-        verifyData.role === "user" ||
-        verifyData.role === "provider"
-      ) {
-        alert(
-          "An account already exists with this email. Please login."
+      if (verifyData.role === "provider") {
+        showToast(
+          "You are already registered as a provider with this email. Please use a different email to register as a user.",
+          "warning",
+          4000,
+          "warning"
+        );
+        return;
+      }
+
+      if (verifyData.role === "user") {
+        showToast(
+          "An account already exists with this email. Please login.",
+          "warning",
+          3200,
+          "warning"
         );
         navigate("/login");
         return;
@@ -751,20 +1070,25 @@ function Register() {
       if (
         registerData.success === false
       ) {
-        alert(
+        showToast(
           registerData.message ||
-            "Unable to register."
+            "Unable to register.",
+          "error",
+          3200,
+          "error"
         );
         return;
       }
 
       setUserOtpStage("verified");
 
-      alert(
-        "Registration Successful 🎉"
-      );
-
-      navigate("/login");
+      setIconPopup({
+        icon: "success",
+        title: "Account Created",
+        message:
+          "Your NariBazar account has been created successfully. Please login to continue.",
+        onOk: () => navigate("/login"),
+      });
     } catch (error) {
       console.error(
         "User registration error:",
@@ -774,12 +1098,15 @@ function Register() {
       const detail =
         error.response?.data?.detail;
 
-      alert(
+      showToast(
         typeof detail === "string"
           ? detail
           : error.response?.data
               ?.message ||
-            "Registration failed."
+            "Registration failed.",
+        "error",
+        3200,
+        "error"
       );
     }
   };
@@ -793,15 +1120,18 @@ function Register() {
         .toLowerCase();
 
     if (!isEmailValid(cleanEmail)) {
-      alert(
-        "Please enter a valid email address."
+      showToast(
+        "Please enter a valid email address.",
+        "warning",
+        3200,
+        "warning"
       );
       return;
     }
 
     try {
       const response = await api.post(
-        "/auth/send-otp",
+        "/auth/send-otp?register_as=provider",
         {
           email: cleanEmail,
         }
@@ -810,9 +1140,35 @@ function Register() {
       const data = response.data || {};
 
       if (!data.success) {
-        alert(
+        if (data.conflict_role === "user") {
+          showToast(
+            data.message ||
+              "You are already registered as a user with this email. Please use a different email to register as a provider.",
+            "warning",
+            4000,
+            "warning"
+          );
+          return;
+        }
+
+        if (data.conflict_role === "provider") {
+          showToast(
+            data.message ||
+              "An account already exists with this email. Please login.",
+            "warning",
+            3200,
+            "warning"
+          );
+          navigate("/login");
+          return;
+        }
+
+        showToast(
           data.message ||
-            "Unable to send OTP."
+            "Unable to send OTP.",
+          "error",
+          3200,
+          "error"
         );
         return;
       }
@@ -827,21 +1183,25 @@ function Register() {
       setOtpStage("sent");
       setOtpTimer(300);
 
-      setModalMessage(
-        "OTP sent to your email successfully."
-      );
-
-      setShowModal(true);
+      setIconPopup({
+        icon: "mail",
+        title: "OTP Sent",
+        message:
+          "We've sent a 6-digit verification code to your email. Please check your inbox.",
+      });
     } catch (error) {
       console.error(
         "Provider OTP send error:",
         error
       );
 
-      alert(
+      showToast(
         error.response?.data?.detail ||
           error.response?.data?.message ||
-          "Unable to send OTP."
+          "Unable to send OTP.",
+        "error",
+        3200,
+        "error"
       );
     }
   };
@@ -855,15 +1215,18 @@ function Register() {
         .toLowerCase();
 
     if (!isEmailValid(cleanEmail)) {
-      alert(
-        "Please enter a valid email address."
+      showToast(
+        "Please enter a valid email address.",
+        "warning",
+        3200,
+        "warning"
       );
       return;
     }
 
     try {
       const response = await api.post(
-        "/auth/send-otp",
+        "/auth/send-otp?register_as=provider",
         {
           email: cleanEmail,
         }
@@ -872,9 +1235,35 @@ function Register() {
       const data = response.data || {};
 
       if (!data.success) {
-        alert(
+        if (data.conflict_role === "user") {
+          showToast(
+            data.message ||
+              "You are already registered as a user with this email. Please use a different email to register as a provider.",
+            "warning",
+            4000,
+            "warning"
+          );
+          return;
+        }
+
+        if (data.conflict_role === "provider") {
+          showToast(
+            data.message ||
+              "An account already exists with this email. Please login.",
+            "warning",
+            3200,
+            "warning"
+          );
+          navigate("/login");
+          return;
+        }
+
+        showToast(
           data.message ||
-            "Unable to resend OTP."
+            "Unable to resend OTP.",
+          "error",
+          3200,
+          "error"
         );
         return;
       }
@@ -888,21 +1277,25 @@ function Register() {
       setOtpStage("sent");
       setOtpTimer(300);
 
-      setModalMessage(
-        "A new OTP was sent to your email."
-      );
-
-      setShowModal(true);
+      setIconPopup({
+        icon: "mail",
+        title: "OTP Sent",
+        message:
+          "A new 6-digit verification code was sent to your email.",
+      });
     } catch (error) {
       console.error(
         "Provider OTP resend error:",
         error
       );
 
-      alert(
+      showToast(
         error.response?.data?.detail ||
           error.response?.data?.message ||
-          "Unable to resend OTP."
+          "Unable to resend OTP.",
+        "error",
+        3200,
+        "error"
       );
     }
   };
@@ -919,8 +1312,11 @@ function Register() {
         .slice(0, 6);
 
     if (cleanOtp.length !== 6) {
-      alert(
-        "Please enter a valid 6-digit OTP."
+      showToast(
+        "Please enter a valid 6-digit OTP.",
+        "warning",
+        3200,
+        "warning"
       );
       return;
     }
@@ -939,21 +1335,36 @@ function Register() {
       if (!data.success) {
         setOtpVerified(false);
 
-        alert(
+        showToast(
           data.message ||
-            "Invalid OTP."
+            "Invalid OTP.",
+          "error",
+          3200,
+          "invalid"
         );
         return;
       }
 
-      if (
-        data.role === "user" ||
-        data.role === "provider"
-      ) {
+      if (data.role === "user") {
         setOtpVerified(false);
 
-        alert(
-          "An account already exists with this email. Please login."
+        showToast(
+          "You are already registered as a user with this email. Please use a different email to register as a provider.",
+          "warning",
+          4000,
+          "warning"
+        );
+        return;
+      }
+
+      if (data.role === "provider") {
+        setOtpVerified(false);
+
+        showToast(
+          "An account already exists with this email. Please login.",
+          "warning",
+          3200,
+          "warning"
         );
         return;
       }
@@ -961,11 +1372,12 @@ function Register() {
       setOtpVerified(true);
       setOtpStage("verified");
 
-      setModalMessage(
-        "Email is Verified"
-      );
-
-      setShowModal(true);
+      setIconPopup({
+        icon: "verified",
+        title: "Email Verified",
+        message:
+          "Your email has been verified successfully. You can continue to the next step.",
+      });
     } catch (error) {
       console.error(
         "Provider OTP verify error:",
@@ -974,10 +1386,13 @@ function Register() {
 
       setOtpVerified(false);
 
-      alert(
+      showToast(
         error.response?.data?.detail ||
           error.response?.data?.message ||
-          "Unable to verify OTP."
+          "Unable to verify OTP.",
+        "error",
+        3200,
+        "error"
       );
     }
   };
@@ -992,8 +1407,11 @@ function Register() {
     if (submitting) return;
 
     if (!otpVerified) {
-      alert(
-        "Please verify your email OTP first."
+      showToast(
+        "Please verify your email OTP first.",
+        "warning",
+        3200,
+        "warning"
       );
       return;
     }
@@ -1017,29 +1435,60 @@ function Register() {
       }
 
       // Upload required provider/service files first.
+      //
+      // Cloudinary folders:
+      //   Service profile/cover image -> images/profiles
+      //   Identity document           -> identity_documents
+      //   Portfolio samples           -> images/portfolios
+      //   Certifications              -> identity_documents
       const [
         coverImageUrl,
         idDocumentUrl,
       ] = await Promise.all([
         uploadFile(
-          providerData.cover_image
+          providerData.cover_image,
+          "images/profiles"
         ),
         uploadFile(
-          providerData.id_document
+          providerData.id_document,
+          "identity_documents"
         ),
       ]);
 
-      // Upload portfolio files.
+      // Upload portfolio files to Cloudinary.
       const portfolioUrls = [];
 
       for (
         const file of
         providerData.portfolio_images
       ) {
-        const url =
-          await uploadFile(file);
+        const url = await uploadFile(
+          file,
+          "images/portfolios"
+        );
 
         portfolioUrls.push(url);
+      }
+
+      // Upload optional certification files to Cloudinary.
+      // These are uploaded only after the required files succeed, and
+      // before the provider record is created so the complete registration
+      // flow can stop safely if an upload fails.
+      const certificationUploads = [];
+
+      for (
+        const file of
+        providerData.certification_files
+      ) {
+        const url = await uploadFile(
+          file,
+          "identity_documents"
+        );
+
+        certificationUploads.push({
+          file_url: url,
+          file_name: file.name,
+        });
       }
 
       // Create provider.
@@ -1049,7 +1498,9 @@ function Register() {
           {
             full_name:
               providerData.full_name.trim(),
-            phone: null,
+            // Save the mobile number entered during provider registration.
+            // Previously this was sent as null, so the dashboard had nothing to display.
+            phone: providerData.phone.trim(),
             email: cleanEmail,
             city:
               providerData.city.trim(),
@@ -1081,6 +1532,9 @@ function Register() {
         );
       }
 
+      // Client-side fallback for the provider dashboard.
+      localStorage.setItem("provider_phone", providerData.phone.trim());
+
       const selectedCategory =
         categories.find(
           (cat) =>
@@ -1107,6 +1561,8 @@ function Register() {
               serviceName,
             custom_service_title:
               providerData.branch_title.trim(),
+            sub_categories:
+              providerData.subcategories,
             service_bio:
               providerData.service_bio.trim(),
             service_profile_image:
@@ -1143,6 +1599,19 @@ function Register() {
         );
       }
 
+      // Save certification records against the newly-created provider.
+      // The files themselves are already stored in Cloudinary; this step
+      // stores their secure URLs and original filenames in the database.
+      for (
+        const certification of
+        certificationUploads
+      ) {
+        await api.post(
+          `/providers/${Number(providerId)}/certifications`,
+          certification
+        );
+      }
+
       // Save each pricing package as an Offer.
       for (
         const pkg of packages
@@ -1164,11 +1633,13 @@ function Register() {
 
       setShowConfirmPopup(false);
 
-      alert(
-        "Registration Submitted Successfully 🎉"
-      );
-
-      navigate("/login");
+      setIconPopup({
+        icon: "success",
+        title: "Account Created",
+        message:
+          "Your provider registration has been submitted successfully. Please login to continue.",
+        onOk: () => navigate("/login"),
+      });
     } catch (error) {
       console.error(
         "Provider registration error:",
@@ -1199,7 +1670,7 @@ function Register() {
           .join("\n");
       }
 
-      alert(message);
+      showToast(message, "error", 3200, "error");
     } finally {
       setSubmitting(false);
     }
@@ -1207,6 +1678,18 @@ function Register() {
 
   const closePreview = () =>
     setPreviewModal(null);
+
+  // Icon confirmation popup for OTP Sent / OTP Verified / Account Created.
+  // Unlike toasts, this stays on screen until the user taps "OK" — and can
+  // carry a follow-up action (e.g. navigating to /login) that only runs
+  // once the user has acknowledged the message.
+  const [iconPopup, setIconPopup] = useState(null);
+
+  const closeIconPopup = () => {
+    const followUp = iconPopup?.onOk;
+    setIconPopup(null);
+    if (followUp) followUp();
+  };
 
   const ErrorText = ({ field }) => {
     const errs =
@@ -1243,6 +1726,16 @@ function Register() {
               discover trusted women
               entrepreneurs.
             </p>
+
+            <button
+              type="button"
+              className="back-home-btn user-back-home-btn"
+              onClick={() => navigate("/")}
+              aria-label="Back to Home"
+            >
+              <span className="back-home-arrow">←</span>
+              <span>Back to Home</span>
+            </button>
           </div>
 
           <div className="register-card">
@@ -1252,16 +1745,7 @@ function Register() {
 {/* FULL NAME */}
 <div className="input-icon-wrap">
 
-  <svg
-    className="input-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-  >
-    <path d="M20 21a8 8 0 0 0-16 0" />
-    <circle cx="12" cy="7" r="4" />
-  </svg>
+  <User className="input-icon" size={21} strokeWidth={2} />
 
   <input
     type="text"
@@ -1295,15 +1779,7 @@ function Register() {
 {/* PHONE NUMBER */}
 <div className="input-icon-wrap">
 
-  <svg
-    className="input-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-  >
-    <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.8 19.8 0 0 1 3.1 5.18 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L9 10.73a16 16 0 0 0 4.27 4.27l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z" />
-  </svg>
+  <Phone className="input-icon" size={21} strokeWidth={2} />
 
   <input
     type="tel"
@@ -1326,16 +1802,7 @@ function Register() {
 {/* EMAIL */}
 <div className="input-icon-wrap">
 
-  <svg
-    className="input-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-  >
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="m3 7 9 6 9-6" />
-  </svg>
+  <Mail className="input-icon" size={21} strokeWidth={2} />
 
   <input
     type="email"
@@ -1447,27 +1914,6 @@ function Register() {
                   </p>
                 )}
 
-              {showModal && (
-                <div className="otp-modal-overlay">
-                  <div className="otp-modal">
-                    <h3>
-                      {
-                        modalMessage
-                      }
-                    </h3>
-
-                    <button
-                      onClick={() =>
-                        setShowModal(
-                          false
-                        )
-                      }
-                    >
-                      OK
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -1585,6 +2031,16 @@ function Register() {
                 <p>Confirmation</p>
               </div>
             </div>
+
+            <button
+              type="button"
+              className="back-home-btn provider-back-home-btn"
+              onClick={() => navigate("/")}
+              aria-label="Back to Home"
+            >
+              <span className="back-home-arrow">←</span>
+              <span>Back to Home</span>
+            </button>
           </div>
 
           <div className="register-card provider-card">
@@ -1599,16 +2055,7 @@ function Register() {
 
 <div className="input-icon-wrap provider-input">
 
-  <svg
-    className="input-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-  >
-    <path d="M20 21a8 8 0 0 0-16 0" />
-    <circle cx="12" cy="7" r="4" />
-  </svg>
+  <User className="input-icon" size={21} strokeWidth={2} />
 
   <input
     type="text"
@@ -1645,15 +2092,7 @@ function Register() {
 
 <div className="input-icon-wrap provider-input">
 
-  <svg
-    className="input-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-  >
-    <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.8 19.8 0 0 1 3.1 5.18 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L9 10.73a16 16 0 0 0 4.27 4.27l1.27-1.27a2 2 0 0 0 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z" />
-  </svg>
+  <Phone className="input-icon" size={21} strokeWidth={2} />
 
   <input
     type="tel"
@@ -1662,6 +2101,17 @@ function Register() {
     inputMode="numeric"
     maxLength={10}
     value={providerData.phone || ""}
+
+    onBlur={() =>
+      markTouched("phone")
+    }
+
+    className={
+      shouldShowError("phone") &&
+      step1Errors().phone
+        ? "input-error"
+        : ""
+    }
 
     onChange={(e) => {
       const value =
@@ -1685,23 +2135,7 @@ function Register() {
 
 <div className="input-icon-wrap provider-input">
 
-  <svg
-    className="input-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-  >
-    <rect
-      x="3"
-      y="5"
-      width="18"
-      height="14"
-      rx="2"
-    />
-
-    <path d="m3 7 9 6 9-6" />
-  </svg>
+  <Mail className="input-icon" size={21} strokeWidth={2} />
 
   <input
     type="email"
@@ -1741,16 +2175,7 @@ function Register() {
 
 <div className="input-icon-wrap provider-input">
 
-  <svg
-    className="input-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-  >
-    <path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
-    <circle cx="12" cy="9" r="2.5" />
-  </svg>
+  <MapPin className="input-icon" size={21} strokeWidth={2} />
 
   <input
     type="text"
@@ -1787,20 +2212,7 @@ function Register() {
 
 <div className="input-icon-wrap provider-input">
 
-  <svg
-    className="input-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M10 3 8 21" />
-    <path d="M16 3 14 21" />
-    <path d="M4 9h16" />
-    <path d="M3 15h16" />
-  </svg>
+  <Hash className="input-icon" size={21} strokeWidth={2} />
 
   <input
     type="text"
@@ -1856,12 +2268,21 @@ function Register() {
                   />
 
                   <button
-                    className="send-otp-small-btn"
+                    className={`send-otp-small-btn${
+                      otpStage !== "idle"
+                        ? " otp-sent"
+                        : ""
+                    }`}
+                    disabled={
+                      otpStage !== "idle"
+                    }
                     onClick={
                       handleSendOtp
                     }
                   >
-                    Send OTP
+                    {otpStage !== "idle"
+                      ? "OTP Sent ✓"
+                      : "Send OTP"}
                   </button>
                 </div>
 
@@ -1876,7 +2297,12 @@ function Register() {
                   disabled={
                     otpStage === "idle"
                   }
-                  className="otp-input"
+                  className={`otp-input${
+                    otpStage !== "idle" &&
+                    otpStage !== "verified"
+                      ? " otp-input-active"
+                      : ""
+                  }`}
                   onChange={(e) =>
                     setProviderData({
                       ...providerData,
@@ -1890,7 +2316,11 @@ function Register() {
                 />
 
                 <button
-                  className="verify-otp-btn"
+                  className={`verify-otp-btn${
+                    otpStage === "verified"
+                      ? " otp-verified"
+                      : ""
+                  }`}
                   disabled={
                     providerData
                       .otp_code.length !==
@@ -1902,7 +2332,9 @@ function Register() {
                     handleVerifyOtp
                   }
                 >
-                  Verify OTP
+                  {otpStage === "verified"
+                    ? "Verified ✓"
+                    : "Verify OTP"}
                 </button>
 
                 {otpStage !== "idle" &&
@@ -1929,40 +2361,6 @@ function Register() {
                     </p>
                   )}
 
-                {showModal && (
-                  <div className="otp-modal-overlay">
-                    <div className="otp-modal">
-                      <h3>
-                        {
-                          modalMessage
-                        }
-                      </h3>
-
-                      <button
-                        onClick={() => {
-                          setShowModal(
-                            false
-                          );
-
-                          if (
-                            modalMessage ===
-                            "Email is Verified"
-                          ) {
-                            setOtpStage(
-                              "verified"
-                            );
-
-                            setOtpVerified(
-                              true
-                            );
-                          }
-                        }}
-                      >
-                        OK
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -1983,60 +2381,192 @@ function Register() {
                         Classification
                       </label>
 
-                      <select
-                        value={
-                          providerData.category
-                        }
-                        onBlur={() =>
-                          markTouched(
-                            "category"
-                          )
-                        }
-                        className={
-                          shouldShowError(
-                            "category"
-                          ) &&
-                          step3Errors()
-                            .category
+                      <div
+                        className={`custom-dropdown ${
+                          openDropdown === "category" ? "is-open" : ""
+                        } ${
+                          shouldShowError("category") && step3Errors().category
                             ? "input-error"
                             : ""
-                        }
-                        onChange={(e) =>
-                          setProviderData(
-                            {
-                              ...providerData,
-                              category:
-                                e
-                                  .target
-                                  .value,
-                            }
-                          )
-                        }
+                        }`}
                       >
-                        <option value="">
-                          -- Select
-                          Category --
-                        </option>
+                        <button
+                          type="button"
+                          className="custom-dropdown-trigger"
+                          aria-haspopup="listbox"
+                          aria-expanded={openDropdown === "category"}
+                          onClick={() => {
+                            if (openDropdown === "category") {
+                              setOpenDropdown(null);
+                              setActiveDropdownIndex(0);
+                              return;
+                            }
 
-                        {categories.map(
-                          (cat) => (
-                            <option
-                              key={
-                                cat.id
+                            const selectedIndex = providerData.category
+                              ? categories.findIndex(
+                                  (cat) =>
+                                    String(cat.id) ===
+                                    String(providerData.category)
+                                ) + 1
+                              : 0;
+
+                            setActiveDropdownIndex(
+                              selectedIndex > 0 ? selectedIndex : 0
+                            );
+                            setOpenDropdown("category");
+                            markTouched("category");
+                          }}
+                          onKeyDown={(e) => {
+                            const totalOptions = categories.length + 1;
+
+                            if (e.key === "ArrowDown") {
+                              e.preventDefault();
+                              setOpenDropdown("category");
+                              setActiveDropdownIndex(
+                                (prev) => (prev + 1) % totalOptions
+                              );
+                              return;
+                            }
+
+                            if (e.key === "ArrowUp") {
+                              e.preventDefault();
+                              setOpenDropdown("category");
+                              setActiveDropdownIndex(
+                                (prev) =>
+                                  (prev - 1 + totalOptions) % totalOptions
+                              );
+                              return;
+                            }
+
+                            if (e.key === "Escape") {
+                              e.preventDefault();
+                              setOpenDropdown(null);
+                              setActiveDropdownIndex(0);
+                              return;
+                            }
+
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+
+                              if (openDropdown !== "category") {
+                                setOpenDropdown("category");
+                                return;
                               }
-                              value={
-                                cat.id
+
+                              if (activeDropdownIndex === 0) {
+                                setProviderData((prev) => ({
+                                  ...prev,
+                                  category: "",
+                                  subcategories: [],
+                                }));
+                              } else {
+                                const selectedCategory =
+                                  categories[activeDropdownIndex - 1];
+
+                                if (selectedCategory) {
+                                  setProviderData((prev) => ({
+                                    ...prev,
+                                    category: selectedCategory.id,
+                                    subcategories: [],
+                                  }));
+                                }
                               }
+
+                              setShowAddSubcategoryInput(false);
+                              setNewSubcategoryText("");
+                              setOpenDropdown(null);
+                              setActiveDropdownIndex(0);
+                            }
+                          }}
+                        >
+                          <span>
+                            {providerData.category
+                              ? getSelectedCategoryName(providerData.category)
+                              : "-- Select Category --"}
+                          </span>
+
+                          
+                        </button>
+
+                        {openDropdown === "category" && (
+                          <div
+                            className="custom-dropdown-menu"
+                            role="listbox"
+                          >
+                            <div
+                              role="option"
+                              aria-selected={!providerData.category}
+                              className={`custom-dropdown-option placeholder-option ${
+                                activeDropdownIndex === 0
+                                  ? "keyboard-active"
+                                  : ""
+                              } ${
+                                !providerData.category ? "selected" : ""
+                              }`}
+                              onMouseEnter={() => setActiveDropdownIndex(0)}
+                              onClick={() => {
+                                setProviderData((prev) => ({
+                                  ...prev,
+                                  category: "",
+                                  subcategories: [],
+                                }));
+                                setShowAddSubcategoryInput(false);
+                                setNewSubcategoryText("");
+                                setOpenDropdown(null);
+                                setActiveDropdownIndex(0);
+                              }}
                             >
-                              {
-                                cat.name
-                              }
-                            </option>
-                          )
+                              -- Select Category --
+                            </div>
+
+                            {categories.map((cat, index) => {
+                              const optionIndex = index + 1;
+                              const isSelected =
+                                String(providerData.category) ===
+                                String(cat.id);
+
+                              return (
+                                <div
+                                  key={cat.id}
+                                  role="option"
+                                  aria-selected={isSelected}
+                                  className={`custom-dropdown-option ${
+                                    isSelected ? "selected" : ""
+                                  } ${
+                                    activeDropdownIndex === optionIndex
+                                      ? "keyboard-active"
+                                      : ""
+                                  }`}
+                                  onMouseEnter={() =>
+                                    setActiveDropdownIndex(optionIndex)
+                                  }
+                                  onClick={() => {
+                                    setProviderData((prev) => ({
+                                      ...prev,
+                                      category: cat.id,
+                                      subcategories: [],
+                                    }));
+                                    setShowAddSubcategoryInput(false);
+                                    setNewSubcategoryText("");
+                                    setOpenDropdown(null);
+                                    setActiveDropdownIndex(0);
+                                  }}
+                                >
+                                  <span>{cat.name}</span>
+                                  {isSelected && (
+                                    <span className="custom-option-check">
+                                      ✓
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
                         )}
-                      </select>
+                      </div>
 
                       <ErrorText field="category" />
+
                     </div>
 
                     <div className="service-config-field">
@@ -2073,6 +2603,371 @@ function Register() {
 
                       <ErrorText field="cover_image" />
                     </div>
+                  </div>
+
+                  <div className="service-config-field subcategory-standalone-field">
+                  {(() => {
+                    const selectedCategoryName =
+                      getSelectedCategoryName(
+                        providerData.category
+                      );
+
+                    if (!selectedCategoryName)
+                      return null;
+
+                    const presetOptions =
+                      SUBCATEGORIES_MAP[
+                        selectedCategoryName
+                      ] || [];
+
+                    const customOptions =
+                      customSubcategories[
+                        selectedCategoryName
+                      ] || [];
+
+                    const allOptions = [
+                      ...presetOptions,
+                      ...customOptions,
+                    ];
+
+                    const toggleSub = (
+                      sub
+                    ) => {
+                      setProviderData(
+                        (prev) => {
+                          const isSelected =
+                            prev.subcategories.includes(
+                              sub
+                            );
+
+                          return {
+                            ...prev,
+                            subcategories:
+                              isSelected
+                                ? prev.subcategories.filter(
+                                    (s) =>
+                                      s !==
+                                      sub
+                                  )
+                                : [
+                                    ...prev.subcategories,
+                                    sub,
+                                  ],
+                          };
+                        }
+                      );
+
+                      markTouched(
+                        "subcategories"
+                      );
+                    };
+
+                    const handleAddSubcategory =
+                      () => {
+                        const trimmed =
+                          newSubcategoryText.trim();
+
+                        if (!trimmed)
+                          return;
+
+                        const alreadyExists =
+                          allOptions.some(
+                            (s) =>
+                              s.toLowerCase() ===
+                              trimmed.toLowerCase()
+                          );
+
+                        if (
+                          !alreadyExists
+                        ) {
+                          setCustomSubcategories(
+                            (prev) => ({
+                              ...prev,
+                              [selectedCategoryName]:
+                                [
+                                  ...(prev[
+                                    selectedCategoryName
+                                  ] ||
+                                    []),
+                                  trimmed,
+                                ],
+                            })
+                          );
+                        }
+
+                        setProviderData(
+                          (prev) =>
+                            prev.subcategories.includes(
+                              trimmed
+                            )
+                              ? prev
+                              : {
+                                  ...prev,
+                                  subcategories:
+                                    [
+                                      ...prev.subcategories,
+                                      trimmed,
+                                    ],
+                                }
+                        );
+
+                        markTouched(
+                          "subcategories"
+                        );
+
+                        setNewSubcategoryText(
+                          ""
+                        );
+
+                        setShowAddSubcategoryInput(
+                          false
+                        );
+                      };
+
+                    const handleCancelAdd =
+                      () => {
+                        setNewSubcategoryText(
+                          ""
+                        );
+
+                        setShowAddSubcategoryInput(
+                          false
+                        );
+                      };
+
+                    return (
+                      <div className="subcategory-chip-field">
+                        <label className="subcategory-chip-label">
+                          Specific Service Sub-Categories
+                        </label>
+
+                        <div className="subcategory-select-row">
+                          <div
+                            className={`custom-dropdown subcategory-dropdown ${
+                              openDropdown === "subcategory" ? "is-open" : ""
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              className="custom-dropdown-trigger"
+                              aria-haspopup="listbox"
+                              aria-expanded={openDropdown === "subcategory"}
+                              onClick={() => {
+                                if (openDropdown === "subcategory") {
+                                  setOpenDropdown(null);
+                                  setActiveDropdownIndex(0);
+                                  return;
+                                }
+
+                                setOpenDropdown("subcategory");
+                                setActiveDropdownIndex(0);
+                              }}
+                              onKeyDown={(e) => {
+                                const totalOptions = allOptions.length + 1;
+
+                                if (e.key === "ArrowDown") {
+                                  e.preventDefault();
+                                  setOpenDropdown("subcategory");
+                                  setActiveDropdownIndex(
+                                    (prev) => (prev + 1) % totalOptions
+                                  );
+                                  return;
+                                }
+
+                                if (e.key === "ArrowUp") {
+                                  e.preventDefault();
+                                  setOpenDropdown("subcategory");
+                                  setActiveDropdownIndex(
+                                    (prev) =>
+                                      (prev - 1 + totalOptions) % totalOptions
+                                  );
+                                  return;
+                                }
+
+                                if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  setOpenDropdown(null);
+                                  setActiveDropdownIndex(0);
+                                  return;
+                                }
+
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+
+                                  if (openDropdown !== "subcategory") {
+                                    setOpenDropdown("subcategory");
+                                    return;
+                                  }
+
+                                  if (activeDropdownIndex === allOptions.length) {
+                                    setShowAddSubcategoryInput(true);
+                                    setNewSubcategoryText("");
+                                    setOpenDropdown(null);
+                                    setActiveDropdownIndex(0);
+                                    return;
+                                  }
+
+                                  const selectedSub =
+                                    allOptions[activeDropdownIndex];
+
+                                  if (selectedSub) {
+                                    if (
+                                      !providerData.subcategories.includes(
+                                        selectedSub
+                                      )
+                                    ) {
+                                      toggleSub(selectedSub);
+                                    }
+                                  }
+                                }
+                              }}
+                            >
+                              <span>
+                                {providerData.subcategories.length > 0
+                                  ? `${providerData.subcategories.length} sub-categor${
+                                      providerData.subcategories.length === 1
+                                        ? "y"
+                                        : "ies"
+                                    } selected`
+                                  : "Select a sub-category"}
+                              </span>
+
+                              <span className="custom-dropdown-arrow">
+                                {openDropdown === "subcategory" ? "⌃" : "⌄"}
+                              </span>
+                            </button>
+
+                            {openDropdown === "subcategory" && (
+                              <div
+                                className="custom-dropdown-menu"
+                                role="listbox"
+                              >
+                                {allOptions.map((sub, index) => {
+                                  const isSelected =
+                                    providerData.subcategories.includes(sub);
+
+                                  return (
+                                    <div
+                                      key={sub}
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      className={`custom-dropdown-option ${
+                                        isSelected ? "selected" : ""
+                                      } ${
+                                        activeDropdownIndex === index
+                                          ? "keyboard-active"
+                                          : ""
+                                      }`}
+                                      onMouseEnter={() =>
+                                        setActiveDropdownIndex(index)
+                                      }
+                                      onClick={() => {
+                                        if (!isSelected) {
+                                          toggleSub(sub);
+                                        }
+                                      }}
+                                    >
+                                      <span>{sub}</span>
+                                      {isSelected && (
+                                        <span className="custom-option-check">
+                                          ✓
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+
+                                <div
+                                  role="option"
+                                  className={`custom-dropdown-option add-manual-option ${
+                                    activeDropdownIndex === allOptions.length
+                                      ? "keyboard-active"
+                                      : ""
+                                  }`}
+                                  onMouseEnter={() =>
+                                    setActiveDropdownIndex(allOptions.length)
+                                  }
+                                  onClick={() => {
+                                    setShowAddSubcategoryInput(true);
+                                    setNewSubcategoryText("");
+                                    setOpenDropdown(null);
+                                    setActiveDropdownIndex(0);
+                                  }}
+                                >
+                                  <span>＋ Add manually</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {providerData.subcategories.length > 0 && (
+                          <div className="selected-subcategories-box">
+                            <span className="selected-subcategories-label">
+                              Selected ({providerData.subcategories.length})
+                            </span>
+
+                            <div className="selected-subcategories-list">
+                              {providerData.subcategories.map((sub) => (
+                                <span
+                                  key={sub}
+                                  className="selected-subcategory-chip"
+                                >
+                                  {sub}
+                                  <button
+                                    type="button"
+                                    aria-label={`Remove ${sub}`}
+                                    onClick={() => toggleSub(sub)}
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {showAddSubcategoryInput && (
+                          <div className="subcategory-add-row">
+                            <input
+                              type="text"
+                              autoFocus
+                              className="subcategory-add-input"
+                              placeholder="Type a new sub-category"
+                              value={newSubcategoryText}
+                              onChange={(e) =>
+                                setNewSubcategoryText(e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleAddSubcategory();
+                                }
+                              }}
+                            />
+
+                            <button
+                              type="button"
+                              className="subcategory-add-cancel"
+                              onClick={handleCancelAdd}
+                            >
+                              Cancel
+                            </button>
+
+                            <button
+                              type="button"
+                              className="subcategory-add-confirm"
+                              onClick={handleAddSubcategory}
+                            >
+                              Add
+                            </button>
+                          </div>
+                        )}
+
+                        <ErrorText field="subcategories" />
+                      </div>
+                    );
+                  })()}
                   </div>
 
                   <div className="service-config-field">
@@ -2168,7 +3063,7 @@ function Register() {
                           .portfolio_images
                           .length
                       }
-                      /12)
+                      /{MAX_PORTFOLIO_IMAGES})
                     </label>
 
                     <div className="portfolio-box">
@@ -2189,36 +3084,152 @@ function Register() {
                                 .files
                             );
 
+                          const existing =
+                            providerData.portfolio_images;
+                          const remainingSlots =
+                            MAX_PORTFOLIO_IMAGES -
+                            existing.length;
+
+                          if (remainingSlots <= 0) {
+                            showToast(
+                              `Allowed only ${MAX_PORTFOLIO_IMAGES} images.`,
+                              "warning",
+                              3200,
+                              "warning"
+                            );
+                            e.target.value = "";
+                            return;
+                          }
+
                           if (
                             selected.length >
-                            12
+                            remainingSlots
                           ) {
-                            alert(
-                              "You can upload a maximum of 12 portfolio images. Only the first 12 selected will be kept."
+                            showToast(
+                              `Allowed only ${MAX_PORTFOLIO_IMAGES} images. Only ${remainingSlots} more image(s) were added.`,
+                              "warning",
+                              3200,
+                              "warning"
                             );
                           }
+
+                          const toAdd =
+                            selected.slice(
+                              0,
+                              remainingSlots
+                            );
 
                           setProviderData(
                             {
                               ...providerData,
                               portfolio_images:
-                                selected.slice(
-                                  0,
-                                  12
-                                ),
+                                [
+                                  ...existing,
+                                  ...toAdd,
+                                ],
                             }
                           );
 
                           markTouched(
                             "portfolio_images"
                           );
+
+                          // Reset so re-selecting the same file(s) later
+                          // still fires onChange.
+                          e.target.value = "";
                         }}
                       />
                     </div>
 
+                    {providerData.portfolio_images.length > 0 && (
+                      <div className="portfolio-preview-row">
+                        <button
+                          type="button"
+                          className="portfolio-preview-arrow portfolio-preview-arrow-left"
+                          onClick={() =>
+                            setPortfolioPreviewPage((p) =>
+                              Math.max(p - 1, 0)
+                            )
+                          }
+                          disabled={portfolioPreviewPage === 0}
+                          aria-label="Previous portfolio images"
+                        >
+                          ‹
+                        </button>
+
+                        <div
+                          className="portfolio-preview-track"
+                          style={{
+                            gridTemplateColumns: `repeat(${portfolioThumbsPerPage}, 1fr)`,
+                          }}
+                        >
+                          {portfolioPreviewUrls
+                            .slice(
+                              portfolioPreviewPage *
+                                portfolioThumbsPerPage,
+                              portfolioPreviewPage *
+                                portfolioThumbsPerPage +
+                                portfolioThumbsPerPage
+                            )
+                            .map((url, i) => {
+                              const actualIndex =
+                                portfolioPreviewPage *
+                                  portfolioThumbsPerPage +
+                                i;
+
+                              return (
+                                <div
+                                  className="portfolio-thumb"
+                                  key={actualIndex}
+                                >
+                                  <img
+                                    src={url}
+                                    alt={`Portfolio ${
+                                      actualIndex + 1
+                                    }`}
+                                  />
+
+                                  <button
+                                    type="button"
+                                    className="portfolio-thumb-remove"
+                                    onClick={() =>
+                                      removePortfolioImage(
+                                        actualIndex
+                                      )
+                                    }
+                                    aria-label="Remove image"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              );
+                            })}
+                        </div>
+
+                        <button
+                          type="button"
+                          className="portfolio-preview-arrow portfolio-preview-arrow-right"
+                          onClick={() =>
+                            setPortfolioPreviewPage((p) =>
+                              Math.min(
+                                p + 1,
+                                portfolioTotalPages - 1
+                              )
+                            )
+                          }
+                          disabled={
+                            portfolioPreviewPage >=
+                            portfolioTotalPages - 1
+                          }
+                          aria-label="Next portfolio images"
+                        >
+                          ›
+                        </button>
+                      </div>
+                    )}
+
                     <ErrorText field="portfolio_images" />
                   </div>
-
                   <p className="optional-note">
                     Sub-Offer Packages —
                     add at least one
@@ -2238,6 +3249,17 @@ function Register() {
                           Package #
                           {index + 1}
                         </h3>
+
+                        {packages.length > 1 && (
+                          <button
+                            type="button"
+                            className="remove-package-btn"
+                            aria-label={`Remove Sub-Offer Package ${index + 1}`}
+                            onClick={() => removePackage(index)}
+                          >
+                            ×
+                          </button>
+                        )}
 
                         <input
                           autoComplete="off"
@@ -2411,51 +3433,190 @@ function Register() {
                   Verification
                 </h2>
 
-                <select
-                  value={
-                    providerData.id_type
-                  }
-                  onBlur={() =>
-                    markTouched(
-                      "id_type"
-                    )
-                  }
-                  className={
-                    shouldShowError(
-                      "id_type"
-                    ) &&
-                    step4Errors()
-                      .id_type
-                      ? "input-error"
-                      : ""
-                  }
-                  onChange={(e) =>
-                    setProviderData({
-                      ...providerData,
-                      id_type:
-                        e.target.value,
-                    })
-                  }
-                >
-                  <option value="">
-                    -- Select ID Type
-                    --
-                  </option>
+                <div className="service-config-field">
+                  <label>Type of Document</label>
 
-                  <option value="Aadhaar">
-                    Aadhaar
-                  </option>
+                  <div
+                    className={`custom-dropdown ${
+                      openDropdown === "id_type" ? "is-open" : ""
+                    } ${
+                      shouldShowError("id_type") &&
+                      step4Errors().id_type
+                        ? "input-error"
+                        : ""
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      className="custom-dropdown-trigger"
+                      aria-haspopup="listbox"
+                      aria-expanded={openDropdown === "id_type"}
+                      onClick={() => {
+                        if (openDropdown === "id_type") {
+                          setOpenDropdown(null);
+                          setActiveDropdownIndex(0);
+                          return;
+                        }
 
-                  <option value="PAN Card">
-                    PAN Card
-                  </option>
+                        const selectedIndex = providerData.id_type
+                          ? ID_TYPE_OPTIONS.indexOf(
+                              providerData.id_type
+                            ) + 1
+                          : 0;
 
-                  <option value="Voter ID">
-                    Voter ID
-                  </option>
-                </select>
+                        setActiveDropdownIndex(
+                          selectedIndex > 0 ? selectedIndex : 0
+                        );
+                        setOpenDropdown("id_type");
+                        markTouched("id_type");
+                      }}
+                      onKeyDown={(e) => {
+                        const totalOptions =
+                          ID_TYPE_OPTIONS.length + 1;
 
-                <ErrorText field="id_type" />
+                        if (e.key === "ArrowDown") {
+                          e.preventDefault();
+                          setOpenDropdown("id_type");
+                          setActiveDropdownIndex(
+                            (prev) => (prev + 1) % totalOptions
+                          );
+                          return;
+                        }
+
+                        if (e.key === "ArrowUp") {
+                          e.preventDefault();
+                          setOpenDropdown("id_type");
+                          setActiveDropdownIndex(
+                            (prev) =>
+                              (prev - 1 + totalOptions) %
+                              totalOptions
+                          );
+                          return;
+                        }
+
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          setOpenDropdown(null);
+                          setActiveDropdownIndex(0);
+                          return;
+                        }
+
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+
+                          if (openDropdown !== "id_type") {
+                            setOpenDropdown("id_type");
+                            return;
+                          }
+
+                          if (activeDropdownIndex === 0) {
+                            setProviderData((prev) => ({
+                              ...prev,
+                              id_type: "",
+                            }));
+                          } else {
+                            const selected =
+                              ID_TYPE_OPTIONS[
+                                activeDropdownIndex - 1
+                              ];
+
+                            if (selected) {
+                              setProviderData((prev) => ({
+                                ...prev,
+                                id_type: selected,
+                              }));
+                            }
+                          }
+
+                          setOpenDropdown(null);
+                          setActiveDropdownIndex(0);
+                        }
+                      }}
+                    >
+                      <span>
+                        {providerData.id_type ||
+                          "-- Select ID Type --"}
+                      </span>
+
+                      <span className="custom-dropdown-arrow">
+                        {openDropdown === "id_type" ? "⌃" : "⌄"}
+                      </span>
+                    </button>
+
+                    {openDropdown === "id_type" && (
+                      <div
+                        className="custom-dropdown-menu"
+                        role="listbox"
+                      >
+                        <div
+                          role="option"
+                          aria-selected={!providerData.id_type}
+                          className={`custom-dropdown-option placeholder-option ${
+                            activeDropdownIndex === 0
+                              ? "keyboard-active"
+                              : ""
+                          } ${
+                            !providerData.id_type ? "selected" : ""
+                          }`}
+                          onMouseEnter={() =>
+                            setActiveDropdownIndex(0)
+                          }
+                          onClick={() => {
+                            setProviderData((prev) => ({
+                              ...prev,
+                              id_type: "",
+                            }));
+                            setOpenDropdown(null);
+                            setActiveDropdownIndex(0);
+                          }}
+                        >
+                          -- Select ID Type --
+                        </div>
+
+                        {ID_TYPE_OPTIONS.map((option, index) => {
+                          const optionIndex = index + 1;
+                          const isSelected =
+                            providerData.id_type === option;
+
+                          return (
+                            <div
+                              key={option}
+                              role="option"
+                              aria-selected={isSelected}
+                              className={`custom-dropdown-option ${
+                                isSelected ? "selected" : ""
+                              } ${
+                                activeDropdownIndex === optionIndex
+                                  ? "keyboard-active"
+                                  : ""
+                              }`}
+                              onMouseEnter={() =>
+                                setActiveDropdownIndex(optionIndex)
+                              }
+                              onClick={() => {
+                                setProviderData((prev) => ({
+                                  ...prev,
+                                  id_type: option,
+                                }));
+                                setOpenDropdown(null);
+                                setActiveDropdownIndex(0);
+                              }}
+                            >
+                              <span>{option}</span>
+                              {isSelected && (
+                                <span className="custom-option-check">
+                                  ✓
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <ErrorText field="id_type" />
+                </div>
 
                 <input
                   type="file"
@@ -2481,6 +3642,68 @@ function Register() {
                 />
 
                 <ErrorText field="id_document" />
+
+                {/* OPTIONAL CERTIFICATIONS */}
+                <div className="certification-upload-section identity-certification-section">
+                  <div className="certification-heading-row">
+                    <div>
+                      <label className="certification-title">
+                        Professional Certifications
+                        <span className="optional-badge">Optional</span>
+                      </label>
+                      <p className="certification-helper">
+                        Add relevant certificates if you have them. This is not required to complete registration.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="certification-upload-btn">
+                    <span className="certification-upload-icon" aria-hidden="true">📁</span>
+                    <span className="certification-upload-text">
+                      <strong>Choose certification files</strong>
+                      <small>PDF, JPG, JPEG or PNG • Multiple files allowed</small>
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={(e) =>
+                        setProviderData((prev) => ({
+                          ...prev,
+                          certification_files: Array.from(e.target.files || []),
+                        }))
+                      }
+                    />
+                  </label>
+
+                  {providerData.certification_files.length > 0 && (
+                    <div className="certification-file-list">
+                      {providerData.certification_files.map((file, index) => (
+                        <div className="certification-file-item" key={`${file.name}-${index}`}>
+                          <span className="certification-file-icon" aria-hidden="true">✓</span>
+                          <span className="certification-file-name" title={file.name}>
+                            {file.name}
+                          </span>
+                          <button
+                            type="button"
+                            className="certification-remove-btn"
+                            aria-label={`Remove ${file.name}`}
+                            onClick={() =>
+                              setProviderData((prev) => ({
+                                ...prev,
+                                certification_files: prev.certification_files.filter(
+                                  (_, fileIndex) => fileIndex !== index
+                                ),
+                              }))
+                            }
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </>
             )}
 
@@ -2526,6 +3749,18 @@ function Register() {
                     <div className="summary-item">
                       <label>
                         CONTACT
+                      </label>
+
+                      <p>
+                        {
+                          providerData.phone
+                        }
+                      </p>
+                    </div>
+
+                    <div className="summary-item">
+                      <label>
+                        EMAIL
                       </label>
 
                       <p>
@@ -2669,6 +3904,18 @@ function Register() {
                       >
                         View Document
                       </button>
+                    </div>
+
+                    <div className="summary-item">
+                      <label>
+                        CERTIFICATIONS
+                      </label>
+
+                      <p>
+                        {providerData.certification_files.length > 0
+                          ? `${providerData.certification_files.length} file(s) added`
+                          : "Not added (optional)"}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -2871,6 +4118,18 @@ function Register() {
           </div>
         </div>
       )}
+
+      {/* Icon confirmation popup — OTP Sent / Email Verified / Account Created */}
+      {iconPopup &&
+        createPortal(
+          <ConfirmPopup
+            icon={iconPopup.icon}
+            title={iconPopup.title}
+            message={iconPopup.message}
+            onClose={closeIconPopup}
+          />,
+          document.body
+        )}
     </div>
   );
 }

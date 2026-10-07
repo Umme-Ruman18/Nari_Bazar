@@ -1,6 +1,13 @@
 import "./About.css";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { FiPlus, FiMinus } from "react-icons/fi";
+import {
+  FiArrowUpRight,
+  FiHeart,
+  FiShield,
+  FiTrendingUp,
+} from "react-icons/fi";
+
 
 const faqs = [
   {
@@ -105,137 +112,396 @@ const faqs = [
   },
 ];
 
+const aboutTabs = [
+  {
+    id: "mission",
+    label: "Our Mission",
+    title: "Connecting Women With Opportunity",
+    text:
+      "NariBazar connects customers with verified women entrepreneurs, skilled professionals, and service providers through a trusted digital marketplace.",
+  },
+  {
+    id: "vision",
+    label: "Our Vision",
+    title: "A Digital Future Built For Women",
+    text:
+      "Our vision is to create a secure, transparent, and inclusive ecosystem where women can showcase their skills, reach customers, and grow their businesses.",
+  },
+  {
+    id: "values",
+    label: "Our Values",
+    title: "Built Around Trust, Opportunity & Growth",
+    text:
+      "We believe every skill deserves recognition. Our platform is designed around dignity of work, safety, equal opportunity, and long-term growth.",
+  },
+];
+
+const journeySteps = [
+  {
+    number: "01",
+    title: "Create your profile",
+    text: "Add your services, pricing, photos, and the areas you serve in a few simple steps.",
+  },
+  {
+    number: "02",
+    title: "Get verified",
+    text: "Submit your documents and earn a verified badge that customers can trust.",
+  },
+  {
+    number: "03",
+    title: "Reach customers",
+    text: "Get discovered through search and categories, and receive enquiries directly.",
+  },
+];
+
+const titleSegments = [
+  { text: "Where Women's Talent", className: "" },
+  { break: true },
+  { text: "Meets ", className: "" },
+  { text: "Trusted Customers", className: "about-intro-hl" },
+];
+
+const TITLE_LENGTH = titleSegments.reduce(
+  (sum, seg) => sum + (seg.text ? seg.text.length : 0),
+  0
+);
+
 const About = () => {
+  const [activeTab, setActiveTab] = useState("mission");
   const [openIndex, setOpenIndex] = useState(0);
   const [showAll, setShowAll] = useState(false);
+
+  const [typedCount, setTypedCount] = useState(0);
+  const [introInView, setIntroInView] = useState(false);
+  const introRef = useRef(null);
+
+  // Replay animations every time the intro section enters the viewport
+  useEffect(() => {
+    const node = introRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setIntroInView(entry.isIntersecting),
+      { threshold: 0.25 }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  // Letter-by-letter typing for the intro heading
+  useEffect(() => {
+    if (!introInView) {
+      setTypedCount(0);
+      return;
+    }
+
+    let count = 0;
+    const interval = setInterval(() => {
+      count += 1;
+      setTypedCount(count);
+      if (count >= TITLE_LENGTH) clearInterval(interval);
+    }, 60);
+
+    return () => clearInterval(interval);
+  }, [introInView]);
+
+  const typingDone = typedCount >= TITLE_LENGTH;
+
+  const renderTypedTitle = () => {
+    let remaining = typedCount;
+
+    return titleSegments.map((seg, i) => {
+      if (seg.break) return <br key={i} />;
+
+      const visible = seg.text.slice(0, Math.max(remaining, 0));
+      const hidden = seg.text.slice(visible.length);
+      const isCurrent =
+        !typingDone && remaining >= 0 && remaining < seg.text.length;
+      remaining -= seg.text.length;
+
+      return (
+        <span key={i} className={seg.className}>
+          {visible}
+          {isCurrent && (
+            <span className="about-intro-cursor" aria-hidden="true" />
+          )}
+          <span className="about-intro-ghost">{hidden}</span>
+        </span>
+      );
+    });
+  };
 
   const toggleFAQ = (index) => {
     setOpenIndex(openIndex === index ? null : index);
   };
 
+  const activeContent =
+    aboutTabs.find((tab) => tab.id === activeTab) || aboutTabs[0];
+
   return (
-    <section className="about-section" id="about">
-      <div className="about-container">
+    <main className="about-page-wrapper" id="about">
+      {/* =========================================================
+          HERO SECTION — FIRST SECTION
+      ========================================================= */}
+      <section className="about-hero">
+        <div className="about-shell">
 
-        {/* Left Content */}
-        <div className="about-content">
+          {/* LEFT: EDITORIAL CONTENT */}
+          <div className="about-copy">
+            <span className="about-eyebrow">About NariBazar</span>
 
-          <h2 className="about-title">
-            About <span>NariBazar</span>
-          </h2>
+            <h1>
+              Empowering Women
+              <br />
+              Through Digital
+              <br />
+              <span>Opportunities</span>
+            </h1>
 
-          <h3 className="about-heading">
-            Empowering Women Through Digital Opportunities
-          </h3>
+            <div className="about-pink-line" />
 
-          <p>
-            <strong>NariBazar</strong> is a women-focused digital marketplace
-            dedicated to empowering women entrepreneurs, skilled professionals,
-            and service providers across India by connecting them with customers
-            through a trusted online platform.
-          </p>
-
-          <p>
-            From beauty & wellness, Mehndi & bridal, tailoring & fashion,
-            catering, education, yoga & fitness, home services, and arts &
-            crafts, NariBazar enables women to showcase their expertise and
-            expand their businesses digitally.
-          </p>
-
-          <p>
-            Our vision is to build a secure, transparent, and inclusive
-            ecosystem where every woman has the opportunity to become
-            financially independent and reach customers across the country.
-          </p>
-
-          <div className="about-highlight">
-            Together, we're building India's largest women-powered marketplace.
-          </div>
-
-        </div>
-
-        {/* Right Cards */}
-
-        <div className="about-cards">
-
-          <div className="card">
-            <h3>Empowerment</h3>
-            <p>
-              Helping women entrepreneurs transform their skills into
-              successful businesses.
+            <p className="about-description">
+              NariBazar is a women-focused digital marketplace dedicated to
+              empowering women entrepreneurs, skilled professionals, and
+              service providers across India by connecting them with customers
+              through a trusted online platform.
             </p>
-          </div>
 
-          <div className="card">
-            <h3>Trust & Safety</h3>
-            <p>
-              A verified, secure, and reliable platform connecting customers
-              with trusted women professionals.
+            <p className="about-description about-description-small">
+              From beauty and wellness to tailoring, food, education, fitness,
+              home services, and arts & crafts, women can showcase their
+              expertise and expand their businesses digitally.
             </p>
-          </div>
-
-          <div className="card">
-            <h3>Growth</h3>
-            <p>
-              Expanding business visibility, increasing customer reach, and
-              supporting long-term success.
-            </p>
-          </div>
-
-        </div>
-
-      </div>
-
-      {/* ================= FAQ SECTION ================= */}
-
-      <section className="footer-faq">
-
-        <div className="faq-container">
-
-          <h2>Frequently Asked Questions</h2>
-
-          <p className="faq-subtitle">
-            Everything you need to know about using Nari Bazar.
-          </p>
-
-          {(showAll ? faqs : faqs.slice(0, 5)).map((faq, index) => (
-            <div
-              key={index}
-              className={`faq-item ${openIndex === index ? "active" : ""}`}
-            >
-              <button
-                className="faq-question"
-                onClick={() => toggleFAQ(index)}
-              >
-                <span>{faq.question}</span>
-
-                {openIndex === index ? <FiMinus /> : <FiPlus />}
-              </button>
-
-              <div
-                className={`faq-answer ${openIndex === index ? "show" : ""
-                  }`}
-              >
-                <p>{faq.answer}</p>
-              </div>
-            </div>
-          ))}
-
-          <div className="view-all-container">
 
             <button
-              className="view-all-faqs"
+              className="about-cta"
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById("about-content-panel")
+                  ?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                  })
+              }
+            >
+              <span>
+                Together, we're building India's women-powered marketplace.
+              </span>
+
+              
+            </button>
+          </div>
+
+          {/* CENTER: HERO IMAGE */}
+          <div
+            className="about-visual"
+            aria-label="NariBazar women empowerment"
+          >
+            <div className="pink-shape pink-shape-one" />
+            <div className="pink-shape pink-shape-two" />
+
+            <div className="about-photo-frame">
+              <img
+                src="/image/aboutpagewomen.png"
+                alt="Woman representing NariBazar empowerment"
+                className="about-photo"
+              />
+            </div>
+
+            <div className="photo-caption">
+              <span>Women</span>
+              <span>Opportunity</span>
+              <span>Growth</span>
+            </div>
+          </div>
+
+          {/* RIGHT: MISSION / VISION / VALUES */}
+          <aside className="about-side">
+            <div
+              className="side-tabs"
+              role="tablist"
+              aria-label="About NariBazar"
+            >
+              {aboutTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={`side-tab ${
+                    activeTab === tab.id ? "active" : ""
+                  }`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <span>{tab.label}</span>
+                  <span className="side-tab-dot" />
+                </button>
+              ))}
+            </div>
+
+            <div className="side-content" id="about-content-panel">
+              <span className="side-content-label">NariBazar</span>
+
+              <h2>{activeContent.title}</h2>
+
+              <p>{activeContent.text}</p>
+            </div>
+
+            <div className="mini-values">
+              <div className="mini-value">
+                <span className="mini-icon">
+                  <FiHeart />
+                </span>
+                <span>Empowerment</span>
+              </div>
+
+              <div className="mini-value">
+                <span className="mini-icon">
+                  <FiShield />
+                </span>
+                <span>Trust & Safety</span>
+              </div>
+
+              <div className="mini-value">
+                <span className="mini-icon">
+                  <FiTrendingUp />
+                </span>
+                <span>Growth</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      {/* =========================================================
+          INTRO SECTION — SECOND SECTION
+      ========================================================= */}
+      <section className="about-intro">
+        <div
+          className={`about-intro-shell${introInView ? " in-view" : ""}`}
+          ref={introRef}
+        >
+          <div className="about-intro-copy">
+            <span className="about-intro-eyebrow">Why NariBazar</span>
+
+            <h1 aria-label="Where Women's Talent Meets Trusted Customers">
+              {renderTypedTitle()}
+            </h1>
+
+            <div className="about-intro-line" />
+
+            <p>
+              Behind every home kitchen, tailoring shop, and beauty studio is a
+              woman with a skill worth celebrating. NariBazar gives her a
+              simple way to be found, trusted, and booked.
+            </p>
+
+            <p>
+              Customers get a safe place to discover verified providers near
+              them, compare services, and connect directly, without middlemen
+              or guesswork.
+            </p>
+
+            <p>
+              Every profile is reviewed before it goes live, and every enquiry
+              reaches the provider directly, so both sides can talk openly and
+              build trust from the very first message.
+            </p>
+
+            <div className="about-intro-highlight">
+              Every enquiry brings a woman closer to her next customer.
+            </div>
+          </div>
+
+          <div className="about-intro-steps">
+            {journeySteps.map((step, index) => (
+              <div
+                className={`about-intro-step ${
+                  index % 2 === 0 ? "from-left" : "from-right"
+                }`}
+                style={{ transitionDelay: `${0.2 + index * 0.25}s` }}
+                key={step.number}
+              >
+                <span className="about-intro-number">{step.number}</span>
+                <div>
+                  <h3>{step.title}</h3>
+                  <p>{step.text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+
+      {/* =========================================================
+          FAQ SECTION — THIRD SECTION
+      ========================================================= */}
+      <section className="about-faq-section" id="faq">
+        <div className="about-faq-container">
+          <div className="about-faq-heading">
+            <span className="about-faq-eyebrow">FAQ</span>
+            <h2>Frequently Asked Questions</h2>
+            <p>Everything you need to know about using Nari Bazar.</p>
+          </div>
+
+          <div className="about-faq-list">
+            {(showAll ? faqs : faqs.slice(0, 5)).map((faq, index) => (
+              <div
+                key={index}
+                className={`about-faq-item ${
+                  openIndex === index ? "active" : ""
+                }`}
+              >
+                <button
+                  type="button"
+                  className="about-faq-question"
+                  onClick={() => toggleFAQ(index)}
+                  aria-expanded={openIndex === index}
+                >
+                  <span>{faq.question}</span>
+                  <span className="about-faq-icon">
+                    {openIndex === index ? <FiMinus /> : <FiPlus />}
+                  </span>
+                </button>
+
+                <div
+                  className={`about-faq-answer ${
+                    openIndex === index ? "show" : ""
+                  }`}
+                >
+                  <p>{faq.answer}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="about-faq-button-wrap">
+            <button
+              type="button"
+              className="about-faq-view-all"
               onClick={() => setShowAll(!showAll)}
             >
               {showAll ? "Show Less FAQs" : "View All FAQs"}
             </button>
           </div>
-
         </div>
-
       </section>
 
-    </section>
+      {/* Supporting service categories */}
+      <section className="about-bottom">
+        <div className="about-bottom-inner">
+          <span>Beauty & Wellness</span>
+          <span>Tailoring & Fashion</span>
+          <span>Food & Catering</span>
+          <span>Education</span>
+          <span>Home Services</span>
+          <span>Arts & Crafts</span>
+        </div>
+      </section>
+    </main>
   );
 };
 

@@ -6,13 +6,11 @@
   position: fixed;
   inset: 0;
 
+  pointer-events: none;
+
   display: flex;
   justify-content: center;
   align-items: center;
-
-  z-index: 99999;
-
-  overflow: hidden;
 
   background:
     radial-gradient(circle at top left,

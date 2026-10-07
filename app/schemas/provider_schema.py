@@ -2,10 +2,14 @@ from pydantic import BaseModel, EmailStr
 from typing import Optional
 
 
+# =========================================================
+# PROVIDER REGISTER SCHEMA
+# =========================================================
+
 class ProviderRegisterSchema(BaseModel):
     full_name: str
 
-    # Phone is optional now because login/verification is email-based.
+    # Phone is optional because login/verification is email-based.
     phone: Optional[str] = None
 
     # Email is mandatory for provider registration.
@@ -22,10 +26,13 @@ class ProviderRegisterSchema(BaseModel):
     id_type: Optional[str] = None
     id_document_url: Optional[str] = None
 
-    # Optional so a provider who uploads a photo during signup
-    # can have it saved immediately too.
+    # Provider profile/service image uploaded during registration.
     profile_image: Optional[str] = None
 
+
+# =========================================================
+# PROVIDER UPDATE SCHEMA
+# =========================================================
 
 class ProviderUpdateSchema(BaseModel):
     full_name: Optional[str] = None
@@ -43,3 +50,12 @@ class ProviderUpdateSchema(BaseModel):
     is_available: Optional[bool] = None
 
     profile_image: Optional[str] = None
+
+
+# =========================================================
+# PROVIDER CERTIFICATION CREATE SCHEMA
+# =========================================================
+
+class ProviderCertificationCreate(BaseModel):
+    file_url: str
+    file_name: Optional[str] = None

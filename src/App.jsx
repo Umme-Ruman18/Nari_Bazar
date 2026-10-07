@@ -23,6 +23,7 @@ import UserDashboard from "./Pages/UserDashboard";
 
 import ChatBot from "./Components/ChatBot/ChatBot";
 import AdminPanel from "./Pages/AdminPanel";
+import ToastContainer from "./Components/Toast/ToastContainer";
 
 function App() {
   const location = useLocation();
@@ -37,6 +38,12 @@ function App() {
   return (
     <>
       <ScrollToTop />
+
+      {/* Mounted once, unconditionally, outside the hideLayout check, so
+          toast notifications (OTP sent/verified, registration success,
+          errors, etc.) show up on every page — including /login and
+          /register where the rest of the shared layout is hidden. */}
+      <ToastContainer />
 
       {/* PageIntro was previously rendered on every route and could cover
           the registration/login pages with a full-screen overlay. */}

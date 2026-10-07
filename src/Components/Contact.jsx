@@ -1,13 +1,15 @@
 import { useState } from "react";
 import "./Contact.css";
+
 import {
-  FaPhoneAlt,
-  FaWhatsapp,
-  FaInstagram,
-  FaFacebookF,
-  FaMapMarkerAlt,
   FaEnvelope,
+  FaPhoneAlt,
+  FaMapMarkerAlt,
+  FaUser,
+  FaPaperPlane,
 } from "react-icons/fa";
+
+import referenceFlower from "../assets/naribazar-reference-flower.png";
 
 const Contact = () => {
   const [form, setForm] = useState({
@@ -53,137 +55,386 @@ ${form.message}`;
 
   return (
     <div className="contact-page">
-      <h1 className="contact-title">Contact Us</h1>
 
-      <p className="contact-subtitle">
-        We'd love to hear from you. Reach out to us anytime.
-      </p>
+      {/* =========================
+          BACKGROUND GLOW
+      ========================== */}
+      <div className="contact-bg-glow contact-bg-glow-one"></div>
+      <div className="contact-bg-glow contact-bg-glow-two"></div>
 
-      <div className="contact-container">
 
-        {/* Contact Info */}
+      {/* =========================
+          MAIN CONTENT
+      ========================== */}
+      <main className="contact-wrapper">
 
-        <div className="contact-card">
 
-          <h2>Get in Touch</h2>
+        {/* =========================
+            LEFT SIDE
+        ========================== */}
+        <section className="contact-left">
 
-          <div className="contact-item">
-            <FaEnvelope />
-            <div>
-              <p>Support Email</p>
-              <span>support@naribazar.in</span>
-            </div>
+          {/* LABEL */}
+          <div className="contact-label">
+            GET IN TOUCH
           </div>
 
-          <div className="contact-item">
-            <FaEnvelope />
-            <div>
-              <p>Info Email</p>
-              <span>info@naribazar.in</span>
-            </div>
-          </div>
 
-          <div className="contact-item">
-            <FaPhoneAlt />
-            <div>
-              <p>Phone</p>
-              <span>+91 9490594867</span>
-            </div>
-          </div>
+          {/* =========================
+              PREMIUM HEADING
+          ========================== */}
+          <h1 className="contact-title">
 
-          <div className="contact-item">
-            <FaMapMarkerAlt />
-            <div>
-              <p>Address</p>
-              <span>
-                8th Floor, Vaishnavi's Cynosure,
-                <br />
-                Gachibowli Road,
-                <br />
-                Hyderabad, Telangana – 500032
-              </span>
-            </div>
-          </div>
+            <span className="title-dark">
+              Have Any
+            </span>
 
-          <div className="social-icons-section">
-            <h3>Connect With Us</h3>
+            <span className="title-pink">
+              Queries?
+            </span>
 
-            <div className="social-icons">
+          </h1>
 
-              <a
-                href="https://www.google.com/maps/place/Credencer+Technologies/@17.4366455,78.3642267,17z/data=!3m2!4b1!5s0x3bcb93ca67b0a531:0x5e9995f09d025bda!4m6!3m5!1s0x3bcb97c1def849f9:0xc19cbff77a08d69b!8m2!3d17.4366404!4d78.3668016!16s%2Fg%2F11flf5lpzz?entry=ttu&g_ep=EgoyMDI2MDcxMy4wIKXMDSoASAFQAw%3D%3D"
-                target="_blank"
-                rel="noreferrer"
-                className="icon"
-              >
-                <FaMapMarkerAlt />
-              </a>
 
-              <a
-                href="mailto:support@naribazar.in"
-                className="icon"
-              >
+          {/* DESCRIPTION */}
+          <p className="contact-description">
+            We're here to help! Reach out to us anytime.
+            <br />
+            We'll get back to you as soon as possible.
+          </p>
+
+
+          {/* =========================
+              CONTACT DETAILS
+          ========================== */}
+          <div className="contact-details">
+
+
+            {/* EMAIL */}
+            <div className="contact-detail">
+
+              <div className="contact-icon">
                 <FaEnvelope />
-              </a>
+              </div>
 
-              <a
-                href="https://wa.me/919490594867"
-                target="_blank"
-                rel="noreferrer"
-                className="icon whatsapp"
-              >
-                <FaWhatsapp />
-              </a>
+              <div className="contact-detail-content">
+
+                <h3>Email</h3>
+
+                <a href="mailto:support@naribazar.in">
+                  support@naribazar.in
+                </a>
+
+              </div>
 
             </div>
+
+
+            {/* PHONE */}
+            <div className="contact-detail">
+
+              <div className="contact-icon">
+                <FaPhoneAlt />
+              </div>
+
+              <div className="contact-detail-content">
+
+                <h3>Phone</h3>
+
+                <a href="tel:+919490594867">
+                  +91 94905 94867
+                </a>
+
+              </div>
+
+            </div>
+
+
+            {/* ADDRESS */}
+            <div className="contact-detail contact-address">
+
+              <div className="contact-icon">
+                <FaMapMarkerAlt />
+              </div>
+
+              <div className="contact-detail-content">
+
+                <h3>Address</h3>
+
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=8th+Floor+Vaishnavi's+Cynosure+Gachibowli+Road+Hyderabad+Telangana+500032"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="address-link"
+                >
+                  8th Floor, Vaishnavi's Cynosure,
+                  <br />
+                  Gachibowli Road, Hyderabad,
+                  <br />
+                  Telangana - 500032
+                </a>
+
+              </div>
+
+            </div>
+
           </div>
 
-        </div>
 
-        {/* Contact Form */}
+          {/* =========================
+              LET'S CONNECT
+          ========================== */}
+          <div className="lets-connect">
 
-        <div className="contact-form">
+            <div className="lets-connect-text">
+              Let's connect
+            </div>
 
-          <h2>Send a Message</h2>
+            <span className="lets-connect-heart">
+              ♡
+            </span>
 
-          <form onSubmit={handleSubmit}>
+            <svg
+              className="lets-connect-line"
+              viewBox="0 0 300 65"
+              preserveAspectRatio="none"
+            >
+              <path
+                d="
+                  M5 23
+                  C55 52,
+                  135 56,
+                  195 38
+                  C230 27,
+                  260 17,
+                  295 10
+                "
+              />
+            </svg>
 
-            <input
-              type="text"
-              name="name"
-              placeholder="Your Name"
-              value={form.name}
-              onChange={handleChange}
-              required
+          </div>
+
+        </section>
+
+
+        {/* =========================
+            RIGHT SIDE
+        ========================== */}
+        <section className="contact-right">
+
+
+          {/* TOP LEFT FLOWER */}
+          <img
+            src={referenceFlower}
+            alt=""
+            className="card-flower card-flower-one"
+          />
+
+
+          {/* BOTTOM RIGHT FLOWER */}
+          <img
+            src={referenceFlower}
+            alt=""
+            className="card-flower card-flower-two"
+          />
+
+
+          {/* =========================
+              MESSAGE CARD
+          ========================== */}
+          <div className="message-card">
+
+
+            {/* MAIN FLOWER */}
+            <img
+              src={referenceFlower}
+              alt=""
+              className="form-flower"
             />
 
-            <input
-              type="email"
-              name="email"
-              placeholder="Your Email"
-              value={form.email}
-              onChange={handleChange}
-              required
-            />
 
-            <textarea
-              name="message"
-              placeholder="Your Message"
-              rows="5"
-              value={form.message}
-              onChange={handleChange}
-              required
-            ></textarea>
+            {/* =========================
+                FORM HEADING
+            ========================== */}
+            <div className="form-heading">
 
-            <button type="submit">
-              Send via WhatsApp
-            </button>
+              <h2>
+                Send a Message
+              </h2>
 
-          </form>
+              <p>
+                Fill in the details and we'll get back to you soon.
+              </p>
 
-        </div>
+            </div>
+
+
+            {/* =========================
+                FORM
+            ========================== */}
+            <form
+              className="contact-form"
+              onSubmit={handleSubmit}
+            >
+
+
+              {/* NAME */}
+              <div className="input-box">
+
+                <FaUser className="input-icon" />
+
+                <input
+                  type="text"
+                  name="name"
+                  placeholder="Your Name"
+                  value={form.name}
+                  onChange={handleChange}
+                  required
+                />
+
+              </div>
+
+
+              {/* EMAIL */}
+              <div className="input-box">
+
+                <FaEnvelope className="input-icon" />
+
+                <input
+                  type="email"
+                  name="email"
+                  placeholder="Your Email"
+                  value={form.email}
+                  onChange={handleChange}
+                  required
+                />
+
+              </div>
+
+
+              {/* MESSAGE */}
+              <div className="input-box message-box">
+
+                <FaEnvelope className="input-icon textarea-icon" />
+
+                <textarea
+                  name="message"
+                  placeholder="Your Message"
+                  value={form.message}
+                  onChange={handleChange}
+                  required
+                />
+
+              </div>
+
+
+              {/* SEND BUTTON */}
+              <button
+                type="submit"
+                className="send-button"
+              >
+
+                <span>
+                  Send Message
+                </span>
+
+                <FaPaperPlane />
+
+              </button>
+
+            </form>
+
+          </div>
+
+        </section>
+
+      </main>
+
+
+      {/* =========================
+          BOTTOM WAVE
+      ========================== */}
+      <div className="bottom-decoration">
+
+        <svg
+          className="bottom-wave"
+          viewBox="0 0 1600 430"
+          preserveAspectRatio="none"
+        >
+
+          <path
+            className="wave-main"
+            d="
+              M0 430
+              C170 408,
+              290 300,
+              455 265
+              C620 230,
+              700 310,
+              850 285
+              C1040 253,
+              1070 130,
+              1240 108
+              C1380 90,
+              1490 118,
+              1600 55
+              L1600 430
+              Z
+            "
+          />
+
+          <path
+            className="wave-secondary"
+            d="
+              M0 430
+              C190 420,
+              320 325,
+              470 292
+              C620 260,
+              710 330,
+              860 304
+              C1035 274,
+              1080 162,
+              1245 140
+              C1380 123,
+              1500 145,
+              1600 82
+              L1600 430
+              Z
+            "
+          />
+
+          <path
+            className="wave-outline"
+            d="
+              M0 430
+              C170 408,
+              290 300,
+              455 265
+              C620 230,
+              700 310,
+              850 285
+              C1040 253,
+              1070 130,
+              1240 108
+              C1380 90,
+              1490 118,
+              1600 55
+            "
+          />
+
+        </svg>
+
+
+        {/* BOTTOM FLOWER */}
+        <img
+          src={referenceFlower}
+          alt=""
+          className="bottom-flower"
+        />
 
       </div>
+
     </div>
   );
 };

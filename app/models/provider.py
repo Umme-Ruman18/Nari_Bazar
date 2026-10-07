@@ -8,9 +8,10 @@ from sqlalchemy import (
     Enum,
     TIMESTAMP,
     ForeignKey,
-    DateTime
+    DateTime,
 )
 from sqlalchemy.sql import func
+
 from app.database import Base
 
 
@@ -22,15 +23,12 @@ class Provider(Base):
 
     full_name = Column(String(150), nullable=False)
 
-    # Phone is kept for existing data,
-    # but it is no longer required for email-based login.
     phone = Column(
         String(15),
         unique=True,
         nullable=True
     )
 
-    # Email will be used for provider login.
     email = Column(
         String(150),
         unique=True,
@@ -65,7 +63,8 @@ class Provider(Base):
         Enum(
             "Aadhaar",
             "PAN Card",
-            "Voter ID"
+            "Voter ID",
+            name="provider_id_type_enum"
         ),
         nullable=True
     )
@@ -75,13 +74,12 @@ class Provider(Base):
         nullable=True
     )
 
-    # New providers must wait for admin approval.
-    # Only the admin should change this to "approved".
     status = Column(
         Enum(
             "pending",
             "approved",
-            "rejected"
+            "rejected",
+            name="provider_status_enum"
         ),
         default="pending"
     )
@@ -96,8 +94,6 @@ class Provider(Base):
         default=True
     )
 
-    # Kept for compatibility with your current database.
-    # Later, if needed, this can be changed to is_email_verified.
     is_phone_verified = Column(
         Boolean,
         default=False
@@ -134,9 +130,6 @@ class Provider(Base):
         onupdate=func.now()
     )
 
-    # 30-day account deletion grace period.
-    # While deletion_requested_at is set,
-    # the provider stays in MySQL but is hidden from public routes.
     deletion_requested_at = Column(
         DateTime,
         nullable=True
@@ -144,5 +137,10 @@ class Provider(Base):
 
     permanent_delete_at = Column(
         DateTime,
+        nullable=True
+    )
+
+    deletion_source = Column(
+        String(20),
         nullable=True
     )

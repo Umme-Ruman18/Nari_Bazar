@@ -27,6 +27,7 @@ import {
   FaHeart,
   FaRegHeart,
   FaStar,
+  FaRegStar,
   FaShieldAlt,
   FaAward,
   FaUsers,
@@ -46,10 +47,15 @@ import {
   FaHome,
   FaPalette,
   FaHotel,
-  FaEllipsisH
+  FaEllipsisH,
+  FaShareAlt,
+  FaLink,
+  FaWhatsapp,
+  FaEye,
+  FaShoppingCart
 } from "react-icons/fa";
 
-import { FaHouse } from "react-icons/fa6";
+import { FaHouse, FaS } from "react-icons/fa6";
 
 const CATEGORY_MAP = {
   1: "Beauty & Wellness",
@@ -80,7 +86,7 @@ const FALLBACK_PROVIDER_IMAGES = [
   provider8,
 ];
 
-const CARDS_PER_PAGE = 12;
+const CARDS_PER_PAGE = 9;
 
 const MAIN_CATEGORIES = [
   "Beauty & Wellness",
@@ -93,6 +99,239 @@ const MAIN_CATEGORIES = [
   "Arts & Crafts",
   "Hospitality",
 ];
+
+const SUB_CATEGORY_MAP = {
+  "Beauty & Wellness": [
+    "Home parlour",
+    "Threading",
+    "Waxing",
+    "Facials",
+    "Skincare",
+  ],
+  "Mehendi & Bridal": [
+    "Bridal mehndi",
+    "Party mehndi",
+    "Arabic designs",
+  ],
+  "Tailoring & Fashion": [
+    "Blouse stitching",
+    "Alterations",
+    "Custom clothing",
+  ],
+  "Food & Catering": [
+    "Tiffin services",
+    "Homemade pickles",
+    "Catering for events",
+  ],
+  "Education & Tutoring": [
+    "School subject tuition",
+    "Spoken English",
+    "Computer basics",
+  ],
+  "Yoga & Fitness": [
+    "Home yoga sessions",
+    "Diet counselling",
+    "Aerobics",
+  ],
+  "Home Services": [
+    "Cleaning",
+    "Cooking",
+    "Babysitting",
+    "Elderly care",
+  ],
+  "Arts & Crafts": [
+    "Handmade jewellery",
+    "Pottery",
+    "Painting classes",
+  ],
+  "Hospitality": [
+    "Elderly Care & Assistance",
+    "Guest/Visitor Assistance",
+    "Home Hospitality Assistance",
+  ],
+};
+
+// Extra search terms used when a saved service title is shorter than the
+// subcategory label shown in the sidebar. These also let a parent category
+// include services that clearly belong to one of its child subcategories, even
+// when older backend data has an incorrect/missing category_id.
+const SUBCATEGORY_SEARCH_ALIASES = {
+  "elderly care & assistance": [
+    "elderly care & assistance",
+    "elderly care",
+    "elder care",
+  ],
+  "guest/visitor assistance": [
+    "guest/visitor assistance",
+    "guest assistance",
+    "visitor assistance",
+  ],
+  "home hospitality assistance": [
+    "home hospitality assistance",
+    "home hospitality",
+    "hospitality assistance",
+  ],
+};
+
+const normalizeFilterText = (value) =>
+  String(value || "").trim().toLowerCase();
+
+
+// Convert whatever the backend sends for service subcategories into
+// one clean array of labels.
+// Supported examples:
+//   ["Elderly Care & Assistance"]
+//   '["Elderly Care & Assistance"]'
+//   "Elderly Care & Assistance, Guest/Visitor Assistance"
+const normalizeSubCategoryList = (value) => {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => {
+        if (typeof item === "string") {
+          return item.trim();
+        }
+
+        if (item && typeof item === "object") {
+          return String(
+            item.name ??
+            item.title ??
+            item.sub_category ??
+            item.subcategory ??
+            ""
+          ).trim();
+        }
+
+        return "";
+      })
+      .filter(Boolean);
+  }
+
+  if (value && typeof value === "object") {
+    const nested =
+      value.sub_categories ??
+      value.subcategories ??
+      value.items ??
+      value.data ??
+      [];
+
+    return normalizeSubCategoryList(nested);
+  }
+
+  if (typeof value !== "string") {
+    return [];
+  }
+
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return [];
+  }
+
+  // PostgreSQL JSON/JSONB values often arrive as a JSON string.
+  try {
+    const parsed = JSON.parse(trimmed);
+
+    if (parsed !== trimmed) {
+      return normalizeSubCategoryList(parsed);
+    }
+  } catch {
+    // Not JSON; continue with normal text parsing.
+  }
+
+  return trimmed
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+};
+
+
+const getProviderSubCategories = (provider) =>
+  normalizeSubCategoryList(
+    provider?.sub_categories ??
+    provider?.subcategories ??
+    provider?.sub_category ??
+    provider?.subcategory ??
+    []
+  );
+
+
+const providerMatchesSubCategory = (provider, subCategory) => {
+  const selected = normalizeFilterText(subCategory);
+
+  if (!selected) {
+    return true;
+  }
+
+  const savedSubCategories =
+    getProviderSubCategories(provider).map(normalizeFilterText);
+
+  // Primary match: use the real sub_categories saved with the service.
+  if (
+    savedSubCategories.some(
+      (item) =>
+        item === selected ||
+        item.includes(selected) ||
+        selected.includes(item)
+    )
+  ) {
+    return true;
+  }
+
+  // Backward-compatible fallback for older records that may not yet have
+  // sub_categories populated but clearly contain the service name/title.
+  const providerText = getProviderFilterText(provider);
+
+  return getSubCategorySearchTerms(subCategory).some(
+    (term) => term && providerText.includes(term)
+  );
+};
+
+const getSubCategorySearchTerms = (subCategory) => {
+  const normalized = normalizeFilterText(subCategory);
+  return SUBCATEGORY_SEARCH_ALIASES[normalized] || [normalized];
+};
+
+const getProviderFilterText = (provider) =>
+  [
+    provider?.title,
+    provider?.name,
+    provider?.full_name,
+    provider?.service_description,
+    provider?.bio,
+    provider?.category,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+const providerMatchesParentCategory = (provider, category) => {
+  const normalizedProviderCategory = normalizeFilterText(provider?.category);
+  const normalizedCategory = normalizeFilterText(category);
+
+  // Normal case: the service has the correct parent category.
+  if (normalizedProviderCategory === normalizedCategory) {
+    return true;
+  }
+
+  const children = SUB_CATEGORY_MAP[category] || [];
+
+  if (children.length === 0) {
+    return false;
+  }
+
+  // Important:
+  // Selecting a parent such as Hospitality must also include every service
+  // whose saved sub_categories contains one of Hospitality's children.
+  if (
+    children.some((child) =>
+      providerMatchesSubCategory(provider, child)
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+};
 
 const CATEGORY_SEARCH_ALIASES = {
   "Beauty & Wellness": [
@@ -334,6 +573,9 @@ function Explore() {
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
+  const [showSearchSuggestions, setShowSearchSuggestions] =
+    useState(false);
+
   const [providers, setProviders] = useState([]);
 
   const [providersLoading, setProvidersLoading] =
@@ -341,6 +583,13 @@ function Explore() {
 
   const [providersError, setProvidersError] =
     useState(null);
+
+  // Custom location dropdown so the option card, scrollbar and rounded
+  // corners can match the supplied reference UI consistently.
+  const [showLocationDropdown, setShowLocationDropdown] =
+    useState(false);
+
+  const locationDropdownRef = useRef(null);
 
 
   // Build the location dropdown from the real provider/service cards.
@@ -357,6 +606,68 @@ function Explore() {
     a.localeCompare(b)
   );
 
+  // Close the custom location list when clicking anywhere outside it.
+  useEffect(() => {
+    const handleOutsideLocationClick = (event) => {
+      if (
+        locationDropdownRef.current &&
+        !locationDropdownRef.current.contains(event.target)
+      ) {
+        setShowLocationDropdown(false);
+      }
+    };
+
+    document.addEventListener(
+      "mousedown",
+      handleOutsideLocationClick
+    );
+
+    return () => {
+      document.removeEventListener(
+        "mousedown",
+        handleOutsideLocationClick
+      );
+    };
+  }, []);
+
+
+  // ============================================================
+  // GOOGLE-STYLE SEARCH AUTOCOMPLETE
+  // Provider names + service names + categories + offers
+  // ============================================================
+  const searchSuggestions = (() => {
+    const query = searchInput.trim().toLowerCase();
+
+    if (!query) return [];
+
+    const suggestions = [];
+
+    providers.forEach((provider) => {
+      const values = [
+        provider.name,
+        provider.full_name,
+        provider.title,
+        provider.category,
+        ...getProviderSubCategories(provider),
+        ...(provider.offers || []).flatMap((offer) => [
+          offer?.offer_name,
+          offer?.title,
+          offer?.name,
+        ]),
+      ];
+
+      values.filter(Boolean).forEach((value) => {
+        const suggestion = String(value).trim();
+        if (suggestion && suggestion.toLowerCase().includes(query)) {
+          suggestions.push(suggestion);
+        }
+      });
+    });
+
+    return [...new Map(
+      suggestions.map((item) => [item.toLowerCase(), item])
+    ).values()].slice(0, 8);
+  })();
 
   // Pagination
   const [currentPage, setCurrentPage] =
@@ -674,6 +985,17 @@ function Explore() {
                     ] ||
                     "Uncategorized",
 
+                  // Keep the real service subcategories on the Explore card.
+                  // This is what powers exact Hospitality -> child filtering.
+                  sub_categories:
+                    normalizeSubCategoryList(
+                      service.sub_categories ??
+                      service.subcategories ??
+                      service.sub_category ??
+                      service.subcategory ??
+                      []
+                    ),
+
                   image:
                     service.service_profile_image ||
                     portfolioImages[0]
@@ -769,11 +1091,45 @@ function Explore() {
   ] = useState(0);
 
 
+  const [
+    selectedSubCategories,
+    setSelectedSubCategories
+  ] = useState([]);
+
+
+  const [
+    openSubCategoryGroups,
+    setOpenSubCategoryGroups
+  ] = useState({});
+
+
+  const toggleSubCategoryGroup =
+    (category) => {
+
+      setOpenSubCategoryGroups(
+        (prev) => ({
+          ...prev,
+          [category]:
+            !prev[category],
+        })
+      );
+
+    };
+
+
   // Favorites belong to the logged-in CUSTOMER/USER account.
   const [
     wishlist,
     setWishlist
   ] = useState([]);
+
+
+  // Share menu state for Explore service cards.
+  const [openShareId, setOpenShareId] = useState(null);
+  const [copiedShareId, setCopiedShareId] = useState(null);
+
+  // Service details popup opened from the eye icon on each card.
+  const [selectedViewProvider, setSelectedViewProvider] = useState(null);
 
 
   const getLoggedInUserId = () => {
@@ -1043,12 +1399,18 @@ function Explore() {
       []
     );
 
-    setSelectedRating(
-      0
-    );
+    setSelectedRating(null);
 
     setSelectedPrice(
       "all"
+    );
+
+    setSelectedMinPrice(
+      PRICE_SLIDER_MIN
+    );
+
+    setSelectedMaxPrice(
+      PRICE_SLIDER_MAX
     );
 
     setSelectedBadges(
@@ -1057,6 +1419,10 @@ function Explore() {
 
     setAppliedFilters({
       price: "all",
+      priceRange: [
+        PRICE_SLIDER_MIN,
+        PRICE_SLIDER_MAX,
+      ],
       badges: [],
     });
 
@@ -1130,6 +1496,7 @@ function Explore() {
     setOpenSections
   ] = useState({
     category: true,
+    subCategories: true,
     rating: true,
     price: true,
     providerStatus: true,
@@ -1352,32 +1719,175 @@ function Explore() {
     };
 
 
+  const getServiceShareUrl = (provider) => {
+    const baseUrl = window.location.origin;
+    return `${baseUrl}/provider-profile/${provider.provider_id}?service=${provider.service_id}`;
+  };
+
+
+  const copyTextToClipboard = async (text) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+
+
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+
+      const copied = document.execCommand("copy");
+      document.body.removeChild(textarea);
+
+      return copied;
+    } catch (error) {
+      console.error(
+        "Unable to copy share link:",
+        error
+      );
+      return false;
+    }
+  };
+
+
+  const handleCopyShareLink = async (provider) => {
+    const shareId = provider.id;
+    const shareUrl = getServiceShareUrl(provider);
+    const copied = await copyTextToClipboard(shareUrl);
+
+    if (copied) {
+      setCopiedShareId(shareId);
+
+      window.setTimeout(() => {
+        setCopiedShareId((current) =>
+          current === shareId
+            ? null
+            : current
+        );
+      }, 2200);
+    }
+  };
+
+
+  const handleWhatsAppShare = (provider) => {
+    const shareUrl = getServiceShareUrl(provider);
+
+    const serviceName =
+      provider.title ||
+      provider.name ||
+      "this service";
+
+    const message =
+      `Check out ${serviceName} on Nari Bazar: ${shareUrl}`;
+
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
+
+  const toggleShareMenu = (provider) => {
+    setOpenShareId((current) =>
+      current === provider.id
+        ? null
+        : provider.id
+    );
+  };
+
+
   const handleCategoryChange =
     (category) => {
 
+      const isAlreadySelected =
+        selectedCategories.includes(category);
+
+      if (isAlreadySelected) {
+        setSelectedCategories(
+          selectedCategories.filter(
+            (item) => item !== category
+          )
+        );
+        return;
+      }
+
+      // Parent category takes priority over its children.
+      // Example: selecting Hospitality must show ALL Hospitality services,
+      // not only an Elderly Care subcategory that may have been selected before.
+      const childSubCategories =
+        SUB_CATEGORY_MAP[category] || [];
+
+      setSelectedSubCategories((previous) =>
+        previous.filter(
+          (item) => !childSubCategories.includes(item)
+        )
+      );
+
+      setSelectedCategories((previous) => [
+        ...previous.filter((item) => item !== category),
+        category,
+      ]);
+
+      // Sidebar category filtering should work across the full Explore list.
+      setActiveCategory("All");
+      setSearchInput("");
+      setSearchTerm("");
+      setCurrentPage(1);
+    };
+
+
+  const handleSubCategoryChange =
+    (subCategory) => {
+
+      // Find the parent category of this subcategory.
+      const parentCategory =
+        Object.entries(SUB_CATEGORY_MAP).find(
+          ([, children]) => children.includes(subCategory)
+        )?.[0] || null;
+
+      // Choosing a child means the user wants a narrower result.
+      // Therefore remove its parent category selection first.
+      if (parentCategory) {
+        setSelectedCategories((previous) =>
+          previous.filter(
+            (item) => item !== parentCategory
+          )
+        );
+      }
+
       if (
-        selectedCategories.includes(
-          category
+        selectedSubCategories.includes(
+          subCategory
         )
       ) {
 
-        setSelectedCategories(
-          selectedCategories.filter(
+        setSelectedSubCategories(
+          selectedSubCategories.filter(
             (item) =>
               item !==
-              category
+              subCategory
           )
         );
 
       } else {
 
-        setSelectedCategories([
-          ...selectedCategories,
-          category,
+        setSelectedSubCategories([
+          ...selectedSubCategories,
+          subCategory,
         ]);
 
       }
 
+      setActiveCategory("All");
+      setSearchInput("");
+      setSearchTerm("");
+      setCurrentPage(1);
     };
 
 
@@ -1387,6 +1897,11 @@ function Explore() {
       setAppliedFilters({
         price:
           selectedPrice,
+
+        priceRange: [
+          selectedMinPrice,
+          selectedMaxPrice,
+        ],
 
         badges:
           selectedBadges,
@@ -1412,13 +1927,15 @@ function Explore() {
         []
       );
 
+      setSelectedSubCategories(
+        []
+      );
+
       setActiveCategory(
         "All"
       );
 
-      setSelectedRating(
-        0
-      );
+      setSelectedRating(null);
 
       setSortBy(
         "topRated"
@@ -1433,6 +1950,14 @@ function Explore() {
         "all"
       );
 
+      setSelectedMinPrice(
+        PRICE_SLIDER_MIN
+      );
+
+      setSelectedMaxPrice(
+        PRICE_SLIDER_MAX
+      );
+
       setSelectedBadges(
         []
       );
@@ -1440,6 +1965,11 @@ function Explore() {
       setAppliedFilters({
         price:
           "all",
+
+        priceRange: [
+          PRICE_SLIDER_MIN,
+          PRICE_SLIDER_MAX,
+        ],
 
         badges:
           [],
@@ -1459,6 +1989,19 @@ function Explore() {
     "all"
   );
 
+  // Myntra-style dual-handle price slider.
+  const PRICE_SLIDER_MIN = 0;
+  const PRICE_SLIDER_MAX = 10000;
+
+  const [
+    selectedMinPrice,
+    setSelectedMinPrice
+  ] = useState(0);
+
+  const [
+    selectedMaxPrice,
+    setSelectedMaxPrice
+  ] = useState(PRICE_SLIDER_MAX);
 
   const [
     selectedBadges,
@@ -1474,6 +2017,9 @@ function Explore() {
   ] = useState({
     price:
       "all",
+
+    priceRange:
+      [PRICE_SLIDER_MIN, PRICE_SLIDER_MAX],
 
     badges:
       [],
@@ -1507,6 +2053,8 @@ function Explore() {
               provider.bio,
 
               provider.service_description,
+
+              ...getProviderSubCategories(provider),
 
               ...(CATEGORY_SEARCH_ALIASES[
                 provider.category
@@ -1583,8 +2131,10 @@ function Explore() {
             } else {
 
               categoryMatch =
-                provider.category ===
-                activeCategory;
+                providerMatchesParentCategory(
+                  provider,
+                  activeCategory
+                );
 
             }
           }
@@ -1612,12 +2162,31 @@ function Explore() {
 
                   }
 
-                  return (
-                    provider.category ===
+                  return providerMatchesParentCategory(
+                    provider,
                     cat
                   );
 
                 }
+              );
+          }
+
+
+          let subCategoryMatch =
+            true;
+
+          if (
+            selectedSubCategories.length >
+            0
+          ) {
+
+            subCategoryMatch =
+              selectedSubCategories.some(
+                (subCat) =>
+                  providerMatchesSubCategory(
+                    provider,
+                    subCat
+                  )
               );
           }
 
@@ -1630,41 +2199,47 @@ function Explore() {
             selectedRating;
 
 
+          const providerPrice =
+            provider.price != null
+              ? Number(provider.price)
+              : null;
+
+          const [appliedMinPrice, appliedMaxPrice] =
+            appliedFilters.priceRange || [
+              PRICE_SLIDER_MIN,
+              PRICE_SLIDER_MAX,
+            ];
+
+          const sliderPriceMatch =
+            providerPrice != null &&
+            providerPrice >= appliedMinPrice &&
+            providerPrice <= appliedMaxPrice;
+
           const priceMatch =
-            appliedFilters.price ===
-              "all" ||
-
+            providerPrice != null &&
+            sliderPriceMatch &&
             (
-              provider.price !=
-                null &&
-
+              appliedFilters.price === "all" ||
               (
-                (
-                  appliedFilters.price ===
-                    "0-499" &&
-
-                  provider.price <=
-                    499
-                ) ||
-
-                (
-                  appliedFilters.price ===
-                    "500-999" &&
-
-                  provider.price >=
-                    500 &&
-
-                  provider.price <=
-                    999
-                ) ||
-
-                (
-                  appliedFilters.price ===
-                    "1000+" &&
-
-                  provider.price >=
-                    1000
-                )
+                appliedFilters.price === "0-499" &&
+                providerPrice <= 499
+              ) ||
+              (
+                appliedFilters.price === "500-999" &&
+                providerPrice >= 500 &&
+                providerPrice <= 999
+              ) ||
+              (
+                appliedFilters.price === "1000-1999" &&
+                providerPrice >= 1000
+              ) ||
+              (
+                appliedFilters.price === "2000-2999" &&
+                providerPrice >= 2000
+              ) ||
+              (
+                appliedFilters.price === "3000+" &&
+                providerPrice >= 3000
               )
             );
 
@@ -1692,6 +2267,7 @@ function Explore() {
             searchMatch &&
             locationMatch &&
             categoryMatch &&
+            subCategoryMatch &&
             ratingMatch &&
             priceMatch &&
             badgeMatch &&
@@ -1753,9 +2329,11 @@ function Explore() {
     selectedLocation,
     activeCategory,
     selectedCategories,
+    selectedSubCategories,
     selectedRating,
     sortBy,
     appliedFilters.price,
+    appliedFilters.priceRange,
     selectedBadges,
   ]);
 
@@ -1781,9 +2359,14 @@ function Explore() {
     );
 
 
-  const handleSearchSubmit = () => {
+  const handleSearchSubmit = (
+    selectedValue = searchInput
+  ) => {
     const submittedSearch =
-      searchInput.trim();
+      selectedValue.trim();
+
+    setSearchInput(submittedSearch);
+    setShowSearchSuggestions(false);
 
     const matchedCategory =
       getCategoryFromSearch(
@@ -1861,17 +2444,29 @@ function Explore() {
   const handlePageChange =
     (page) => {
 
-      setCurrentPage(
-        page
-      );
+      setCurrentPage(page);
 
+      // Keep pagination focused on the filters + Sort By/results header
+      // instead of jumping all the way to the top of Explore.
+      window.setTimeout(() => {
+        const targetSection = serviceResultsRef.current;
 
-      window.scrollTo({
-        top: 0,
-        behavior:
-          "smooth",
-      });
+        if (!targetSection) {
+          return;
+        }
 
+        const navbarHeight = 120;
+
+        const scrollTop =
+          targetSection.getBoundingClientRect().top +
+          window.pageYOffset -
+          navbarHeight;
+
+        window.scrollTo({
+          top: Math.max(0, scrollTop),
+          behavior: "smooth",
+        });
+      }, 80);
     };
 
 
@@ -1892,27 +2487,45 @@ function Explore() {
 
           <FaSearch />
 
-          <input
-            type="text"
-            placeholder="Search provider, service, category, offer or location..."
-            value={searchInput}
-            onChange={(e) => {
-              // Typing alone does not change the cards.
-              setSearchInput(
-                e.target.value
-              );
-            }}
-            onKeyDown={(e) => {
-              if (
-                e.key ===
-                "Enter"
-              ) {
-                e.preventDefault();
-                handleSearchSubmit();
-              }
-            }}
-          />
+          <div className="explore-search-input-wrapper">
+            <input
+              type="text"
+              placeholder="Search provider, service or category..."
+              value={searchInput}
+              autoComplete="off"
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                setShowSearchSuggestions(true);
+              }}
+              onFocus={() => setShowSearchSuggestions(true)}
+              onBlur={() => {
+                setTimeout(() => setShowSearchSuggestions(false), 150);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleSearchSubmit();
+                }
+              }}
+            />
 
+            {showSearchSuggestions && searchSuggestions.length > 0 && (
+              <div className="explore-search-suggestions">
+                {searchSuggestions.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    className="explore-search-suggestion"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleSearchSubmit(suggestion)}
+                  >
+                    <FaSearch />
+                    <span>{suggestion}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={
@@ -1963,110 +2576,109 @@ function Explore() {
         </div>
 
 
-        <div className="location-box">
+        <div
+          className={`location-box ${
+            showLocationDropdown
+              ? "location-box-open"
+              : ""
+          }`}
+          ref={locationDropdownRef}
+        >
 
           <FaMapMarkerAlt />
 
-          <select
-            value={selectedLocation}
-            onChange={(e) => {
-
-              setSelectedLocation(
-                e.target.value
-              );
-
-              setCurrentPage(
-                1
-              );
-
-            }}
-          >
-
-            <option value="All">
-              All Locations
-            </option>{availableLocations.map(
-              (location) => (
-
-                <option
-                  key={location}
-                  value={location}
-                >
-                  {location}
-                </option>
-
+          <button
+            type="button"
+            className="location-select-trigger"
+            aria-haspopup="listbox"
+            aria-expanded={showLocationDropdown}
+            onClick={() =>
+              setShowLocationDropdown(
+                (current) => !current
               )
-            )}
+            }
+          >
+            <span className="location-select-value">
+              {selectedLocation === "All"
+                ? "All Locations"
+                : selectedLocation}
+            </span>
 
-          </select>
+            <FaChevronDown
+              className={`location-select-chevron ${
+                showLocationDropdown
+                  ? "open"
+                  : ""
+              }`}
+            />
+          </button>
+
+          {showLocationDropdown && (
+            <div
+              className="location-options-card"
+              role="listbox"
+              aria-label="Select location"
+            >
+              <button
+                type="button"
+                role="option"
+                aria-selected={
+                  selectedLocation === "All"
+                }
+                className={`location-option ${
+                  selectedLocation === "All"
+                    ? "active"
+                    : ""
+                }`}
+                onClick={() => {
+                  setSelectedLocation("All");
+                  setCurrentPage(1);
+                  setShowLocationDropdown(false);
+                }}
+              >
+                All Locations
+              </button>
+
+              {availableLocations.map(
+                (location) => (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={
+                      selectedLocation === location
+                    }
+                    className={`location-option ${
+                      selectedLocation === location
+                        ? "active"
+                        : ""
+                    }`}
+                    key={location}
+                    onClick={() => {
+                      setSelectedLocation(location);
+                      setCurrentPage(1);
+                      setShowLocationDropdown(false);
+                    }}
+                  >
+                    {location}
+                  </button>
+                )
+              )}
+            </div>
+          )}
 
         </div>
 
       </section>
 
 
-      {/* HEADER */}
+      {/* HERO BANNER */}
       <section className="service-header">
-
-        <div className="header-left">
-
-          <span className="hero-tag">
-            🌸 EMPOWERING WOMEN, BUILDING FUTURES
-          </span>
-
-          <h1 className="hero-title">
-            Our Service Providers
-          </h1>
-
-          <div className="title-line"></div>
-
-          <p className="hero-desc">
-            Discover skilled and trusted women professionals near you.
-          </p>
-
-          <div className="hero-features">
-
-            <div className="feature-box">
-              <FaAward />
-              <span>
-                Verified Experts
-              </span>
-            </div>
-
-            <div className="feature-box">
-              <FaStar />
-              <span>
-                Quality Services
-              </span>
-            </div>
-
-            <div className="feature-box">
-              <FaMapMarkerAlt />
-              <span>
-                Available Near You
-              </span>
-            </div>
-
-            <div className="feature-box">
-              <FaShieldAlt />
-              <span>
-                Safe & Reliable
-              </span>
-            </div>
-
-          </div>
-
-        </div>
-
-
         <div className="header-right">
-
           <img
             src={bannerWomen}
-            alt="Providers Banner"
+            alt="Women service providers banner"
           />
-
         </div>
-
       </section>
 
 
@@ -2127,8 +2739,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Beauty & Wellness"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Beauty & Wellness"
+                    ? "All"
+                    : "Beauty & Wellness"
                 );
 
                 setCurrentPage(
@@ -2149,8 +2763,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Mehendi & Bridal"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Mehendi & Bridal"
+                    ? "All"
+                    : "Mehendi & Bridal"
                 );
 
                 setCurrentPage(
@@ -2171,8 +2787,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Tailoring & Fashion"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Tailoring & Fashion"
+                    ? "All"
+                    : "Tailoring & Fashion"
                 );
 
                 setCurrentPage(
@@ -2193,8 +2811,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Food & Catering"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Food & Catering"
+                    ? "All"
+                    : "Food & Catering"
                 );
 
                 setCurrentPage(
@@ -2215,8 +2835,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Education & Tutoring"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Education & Tutoring"
+                    ? "All"
+                    : "Education & Tutoring"
                 );
 
                 setCurrentPage(
@@ -2237,8 +2859,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Yoga & Fitness"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Yoga & Fitness"
+                    ? "All"
+                    : "Yoga & Fitness"
                 );
 
                 setCurrentPage(
@@ -2259,8 +2883,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Home Services"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Home Services"
+                    ? "All"
+                    : "Home Services"
                 );
 
                 setCurrentPage(
@@ -2281,8 +2907,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Arts & Crafts"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Arts & Crafts"
+                    ? "All"
+                    : "Arts & Crafts"
                 );
 
                 setCurrentPage(
@@ -2303,8 +2931,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Hospitality"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Hospitality"
+                    ? "All"
+                    : "Hospitality"
                 );
 
                 setCurrentPage(
@@ -2325,8 +2955,10 @@ function Explore() {
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "Others"
+                setActiveCategory((currentCategory) =>
+                  currentCategory === "Others"
+                    ? "All"
+                    : "Others"
                 );
 
                 setCurrentPage(
@@ -2371,25 +3003,20 @@ function Explore() {
           </div>
 
 
-          {/* CATEGORY */}
+          {/* CATEGORY + SUB CATEGORIES — MERGED */}
           <div className="filter-group">
 
             <h4
               onClick={() =>
-                toggleSection(
-                  "category"
-                )
+                toggleSection("category")
               }
             >
               Category
               <FaChevronDown />
             </h4>
 
-
             {openSections.category && (
-
-              <>
-
+              <div className="merged-category-list">
                 {[
                   "Beauty & Wellness",
                   "Mehendi & Bridal",
@@ -2401,209 +3028,246 @@ function Explore() {
                   "Arts & Crafts",
                   "Hospitality",
                   "Others",
-                ].map(
-                  (cat) => (
+                ].map((cat) => {
+                  const items = SUB_CATEGORY_MAP[cat] || [];
+                  const hasSubCategories = items.length > 0;
 
-                    <label key={cat}>
+                  return (
+                    <div className="merged-category-group" key={cat}>
+                      <div className="merged-category-row">
+                        <label className="merged-category-label">
+                          <input
+                            type="checkbox"
+                            checked={selectedCategories.includes(cat)}
+                            onChange={() => handleCategoryChange(cat)}
+                          />
+                          <span>{cat}</span>
+                        </label>
 
-                      <input
-                        type="checkbox"
-                        checked={
-                          selectedCategories.includes(
-                            cat
-                          )
-                        }
-                        onChange={() =>
-                          handleCategoryChange(
-                            cat
-                          )
-                        }
-                      />
+                        {hasSubCategories && (
+                          <button
+                            type="button"
+                            className="merged-category-toggle"
+                            aria-label={
+                              openSubCategoryGroups[cat]
+                                ? "Collapse " + cat + " subcategories"
+                                : "Expand " + cat + " subcategories"
+                            }
+                            onClick={() => toggleSubCategoryGroup(cat)}
+                          >
+                            <FaChevronDown
+                              className={
+                                openSubCategoryGroups[cat] ? "open" : ""
+                              }
+                            />
+                          </button>
+                        )}
+                      </div>
 
-                      {cat}
-
-                    </label>
-
-                  )
-                )}
-
-              </>
-
+                      {hasSubCategories &&
+                        openSubCategoryGroups[cat] && (
+                          <div className="sub-category-items merged-sub-category-items">
+                            {items.map((item) => (
+                              <label key={item}>
+                                <input
+                                  type="checkbox"
+                                  checked={selectedSubCategories.includes(item)}
+                                  onChange={() => handleSubCategoryChange(item)}
+                                />
+                                {item}
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
 
           </div>
-
 
           {/* RATING */}
           <div className="filter-group">
 
-            <h4
-              onClick={() =>
-                toggleSection(
-                  "rating"
-                )
-              }
-            >
+            <h4 onClick={() => toggleSection("rating")}>
               Rating
               <FaChevronDown />
             </h4>
 
-
             {openSections.rating && (
+              <div className="rating-filter-options">
+                {[5, 4, 3, 2, 1].map((value) => (
+                  <label className="filter-checkbox" key={value}>
+                    <input
+                      type="checkbox"
+                      checked={selectedRating === value}
+                      onChange={() => {
+                        const isActive = selectedRating === value;
 
-              <>
-
-                <label>
-
-                  <input
-                    type="checkbox"
-                    checked={
-                      selectedRating ===
-                      4.5
-                    }
-                    onChange={() =>
-                      setSelectedRating(
-                        selectedRating ===
-                          4.5
-                          ? 0
-                          : 4.5
-                      )
-                    }
-                  />
-
-                  <FaStar className="star" />
-
-                4.5 & Above
-
-                </label>
-
-
-                <label>
-
-                  <input
-                    type="checkbox"checked={
-                      selectedRating ===
-                      4.0
-                    }
-                    onChange={() =>
-                      setSelectedRating(
-                        selectedRating ===
-                          4.0
-                          ? 0
-                          : 4.0
-                      )
-                    }
-                  />
-
-                  <FaStar className="star" />
-
-                  4.0 & Above
-
-                </label>
-
-
-                <label>
-
-                  <input
-                    type="checkbox"
-                    checked={
-                      selectedRating ===
-                      3.5
-                    }
-                    onChange={() =>
-                      setSelectedRating(
-                        selectedRating ===
-                          3.5
-                          ? 0
-                          : 3.5
-                      )
-                    }
-                  />
-
-                  <FaStar className="star" />
-
-                  3.5 & Above
-
-                </label>
-
-              </>
-
+                        setSelectedRating(isActive ? 0 : value);
+                        setCurrentPage(1);
+                      }}
+                    />
+                    <span className="rating-stars-row" aria-label={`${value} stars`}>
+                      {Array.from({ length: 5 }, (_, i) =>
+                        i < value ? (
+                          <FaStar key={i} className="star star-filled" />
+                        ) : (
+                          <FaRegStar key={i} className="star star-empty" />
+                        )
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </div>
             )}
 
           </div>
 
-
           {/* PRICE */}
           <div className="filter-group">
 
-            <h4
-              onClick={() =>
-                toggleSection(
-                  "price"
-                )
-              }
-            >
+            <h4 onClick={() => toggleSection("price")}>
               Price Range
               <FaChevronDown />
             </h4>
 
-
             {openSections.price && (
+              <div className="price-filter-content">
 
-              <div className="price-tags">
+                {/* Preset price checkboxes */}
+                <div className="price-checkboxes">
+                  {[
+                    { label: "₹0-499", value: "0-499" },
+                    { label: "₹500-999", value: "500-999" },
+                    { label: "₹1000-1999", value: "1000-1999" },
+                    { label: "₹2000-2999", value: "2000-2999" },
+                    { label: "₹3000+", value: "3000+" },
+                  ].map((range) => (
+                    <label key={range.value}>
+                      <input
+                        type="checkbox"
+                        checked={selectedPrice === range.value}
+                        onChange={() => {
+                          const isActive = selectedPrice === range.value;
 
-                <span
-                  className={
-                    selectedPrice ===
-                    "0-499"
-                      ? "active-tag"
-                      : ""
-                  }
-                  onClick={() =>
-                    setSelectedPrice(
-                      "0-499"
-                    )
-                  }
-                >
-                  ₹0-499
-                </span>
+                          if (isActive) {
+                            setSelectedPrice("all");
+                            setSelectedMinPrice(PRICE_SLIDER_MIN);
+                            setSelectedMaxPrice(PRICE_SLIDER_MAX);
+                            setAppliedFilters((prev) => ({
+                              ...prev,
+                              price: "all",
+                              priceRange: [PRICE_SLIDER_MIN, PRICE_SLIDER_MAX],
+                            }));
+                          } else {
+                            let min = PRICE_SLIDER_MIN;
+                            let max = PRICE_SLIDER_MAX;
 
+                            if (range.value === "0-499") {
+                              min = 0;
+                              max = 499;
+                            } else if (range.value === "500-999") {
+                              min = 500;
+                              max = 999;
+                            } else if (range.value === "1000-1999") {
+                              min = 1000;
+                            } else if (range.value === "2000-2999") {
+                              min = 2000;
+                            } else if (range.value === "3000+") {
+                              min = 3000;
+                            }
 
-                <span
-                  className={
-                    selectedPrice ===
-                    "500-999"
-                      ? "active-tag"
-                      : ""
-                  }
-                  onClick={() =>
-                    setSelectedPrice(
-                      "500-999"
-                    )
-                  }
-                >
-                  ₹500-999
-                </span>
+                            setSelectedPrice(range.value);
+                            setSelectedMinPrice(min);
+                            setSelectedMaxPrice(max);
+                            setAppliedFilters((prev) => ({
+                              ...prev,
+                              price: range.value,
+                              priceRange: [min, max],
+                            }));
+                          }
 
+                          setCurrentPage(1);
+                        }}
+                      />
+                      {range.label}
+                    </label>
+                  ))}
+                </div>
 
-                <span
-                  className={
-                    selectedPrice ===
-                    "1000+"
-                      ? "active-tag"
-                      : ""
-                  }
-                  onClick={() =>
-                    setSelectedPrice(
-                      "1000+"
-                    )
-                  }
-                >
-                  ₹1000+
-                </span>
+                {/* Myntra-style draggable dual price slider - kept below price options */}
+                <div className="price-slider-wrap">
+                  <div className="price-slider-track">
+                    <div
+                      className="price-slider-active"
+                      style={{
+                        left: `${(selectedMinPrice / PRICE_SLIDER_MAX) * 100}%`,
+                        width: `${((selectedMaxPrice - selectedMinPrice) / PRICE_SLIDER_MAX) * 100}%`,
+                      }}
+                    />
+                  </div>
+
+                  <input
+                    className="price-range-input price-range-min"
+                    type="range"
+                    min={PRICE_SLIDER_MIN}
+                    max={PRICE_SLIDER_MAX}
+                    step="100"
+                    value={selectedMinPrice}
+                    onChange={(e) => {
+                      const value = Math.min(
+                        Number(e.target.value),
+                        selectedMaxPrice - 100
+                      );
+
+                      setSelectedMinPrice(Math.max(PRICE_SLIDER_MIN, value));
+                      setSelectedPrice("all");
+                      setAppliedFilters((prev) => ({
+                        ...prev,
+                        price: "all",
+                        priceRange: [Math.max(PRICE_SLIDER_MIN, value), selectedMaxPrice],
+                      }));
+                      setCurrentPage(1);
+                    }}
+                  />
+
+                  <input
+                    className="price-range-input price-range-max"
+                    type="range"
+                    min={PRICE_SLIDER_MIN}
+                    max={PRICE_SLIDER_MAX}
+                    step="100"
+                    value={selectedMaxPrice}
+                    onChange={(e) => {
+                      const value = Math.max(
+                        Number(e.target.value),
+                        selectedMinPrice + 100
+                      );
+
+                      setSelectedMaxPrice(Math.min(PRICE_SLIDER_MAX, value));
+                      setSelectedPrice("all");
+                      setAppliedFilters((prev) => ({
+                        ...prev,
+                        price: "all",
+                        priceRange: [selectedMinPrice, Math.min(PRICE_SLIDER_MAX, value)],
+                      }));
+                      setCurrentPage(1);
+                    }}
+                  />
+                </div>
+
+                <div className="price-slider-values">
+                  <span>₹{selectedMinPrice.toLocaleString("en-IN")}</span>
+                  <span>
+                    {selectedMaxPrice >= PRICE_SLIDER_MAX
+                      ? "₹10,000+"
+                      : `₹${selectedMaxPrice.toLocaleString("en-IN")}`}
+                  </span>
+                </div>
 
               </div>
-
             )}
 
           </div>
@@ -2926,29 +3590,110 @@ function Explore() {
 
                         <div className="card-overlay">
 
-                          <button
-                            className={`wishlist-btn ${
-                              isFavorited
-                                ? "active"
-                                : ""
-                            }`}
-                            onClick={() =>
-                              toggleWishlist(
-                                provider
-                              )
-                            }
-                          >
+                          <div className="card-action-stack">
 
-                            {isFavorited
-                              ? (
-                                <FaHeart />
-                              )
-                              : (
-                                <FaRegHeart />
-                              )
-                            }
+                            <button
+                              type="button"
+                              aria-label={
+                                isFavorited
+                                  ? "Remove from favorites"
+                                  : "Add to favorites"
+                              }
+                              title={
+                                isFavorited
+                                  ? "Remove from favorites"
+                                  : "Add to favorites"
+                              }
+                              className={`wishlist-btn ${
+                                isFavorited
+                                  ? "active"
+                                  : ""
+                              }`}
+                              onClick={() =>
+                                toggleWishlist(
+                                  provider
+                                )
+                              }
+                            >
+                              {isFavorited
+                                ? (
+                                  <FaHeart />
+                                )
+                                : (
+                                  <FaRegHeart />
+                                )
+                              }
+                            </button>
 
-                          </button>
+
+                            <div className="share-control">
+
+                              <button
+                                type="button"
+                                className="share-btn"
+                                aria-label="Share service"
+                                title="Share service"
+                                onClick={() =>
+                                  toggleShareMenu(provider)
+                                }
+                              >
+                                <FaShareAlt />
+                              </button>
+
+<button
+  type="button"
+  className="view-option"
+  onClick={() => setSelectedViewProvider(provider)}
+  aria-label="View service details"
+  title="View service details"
+>
+  <FaEye />
+</button>
+
+
+
+                              {openShareId === provider.id && (
+                                <div className="share-menu grid-share-menu">
+
+                                  <button
+                                    type="button"
+                                    className="share-menu-item"
+                                    onClick={() =>
+                                      handleCopyShareLink(
+                                        provider
+                                      )
+                                    }
+                                  >
+                                    <FaLink />
+                                    <span>
+                                      {copiedShareId === provider.id
+                                        ? "Link copied!"
+                                        : "Copy link"}
+                                    </span>
+                                  </button>
+
+
+                                  <button
+                                    type="button"
+                                    className="share-menu-item whatsapp-item"
+                                    onClick={() =>
+                                      handleWhatsAppShare(
+                                        provider
+                                      )
+                                    }
+                                  >
+                                    <FaWhatsapp />
+                                    <span>
+                                      WhatsApp
+                                    </span>
+                                  </button>
+
+                                </div>
+                              )}
+
+                            </div>
+
+                          </div>
 
                         </div>
 
@@ -2962,17 +3707,8 @@ function Explore() {
                           }
                         /><div className="provider-status-bar">
 
-                          <div
-                            className={`status-left ${
-                              badge.className
-                            }`}
-                          >
-                            {
-                              badge.icon
-                            }{" "}
-                            {
-                              badge.text
-                            }
+                          <div className="status-left new">
+                            🌱 New
                           </div>
 
 
@@ -2987,8 +3723,12 @@ function Explore() {
                             }
                           </div>
 
+                        </div>
 
-                          {viewMode === "list" && (
+
+                        {viewMode === "list" && (
+                          <div className="list-card-actions">
+
                             <button
                               type="button"
                               aria-label={
@@ -3006,24 +3746,11 @@ function Explore() {
                                   provider
                                 )
                               }
-                              style={{
-                                width: "32px",
-                                height: "32px",
-                                flexShrink: 0,
-                                marginLeft: "14px",
-                                padding: 0,
-                                border: "none",
-                                borderRadius: 0,
-                                background: "transparent",
-                                color: "#e6398a",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                fontSize: "22px",
-                                cursor: "pointer",
-                                transition:
-                                  "transform 0.25s ease",
-                              }}
+                              className={`list-wishlist-btn ${
+                                isFavorited
+                                  ? "active"
+                                  : ""
+                              }`}
                             >
                               {isFavorited
                                 ? (
@@ -3034,9 +3761,79 @@ function Explore() {
                                 )
                               }
                             </button>
-                          )}
 
-                        </div>
+
+                            <button
+                              type="button"
+                              aria-label="View service details"
+                              title="View service details"
+                              className="list-view-btn"
+                              onClick={() =>
+                                setSelectedViewProvider(provider)
+                              }
+                            >
+                              <FaEye />
+                            </button>
+
+
+                            <div className="list-share-control">
+
+                              <button
+                                type="button"
+                                aria-label="Share service"
+                                title="Share service"
+                                className="list-share-btn"
+                                onClick={() =>
+                                  toggleShareMenu(provider)
+                                }
+                              >
+                                <FaShareAlt />
+                              </button>
+
+
+                              {openShareId === provider.id && (
+                                <div className="share-menu list-share-menu">
+
+                                  <button
+                                    type="button"
+                                    className="share-menu-item"
+                                    onClick={() =>
+                                      handleCopyShareLink(
+                                        provider
+                                      )
+                                    }
+                                  >
+                                    <FaLink />
+                                    <span>
+                                      {copiedShareId === provider.id
+                                        ? "Link copied!"
+                                        : "Copy link"}
+                                    </span>
+                                  </button>
+
+
+                                  <button
+                                    type="button"
+                                    className="share-menu-item whatsapp-item"
+                                    onClick={() =>
+                                      handleWhatsAppShare(
+                                        provider
+                                      )
+                                    }
+                                  >
+                                    <FaWhatsapp />
+                                    <span>
+                                      WhatsApp
+                                    </span>
+                                  </button>
+
+                                </div>
+                              )}
+
+                            </div>
+
+                          </div>
+                        )}
 
 
                         <div className="card-wave"></div>
@@ -3121,6 +3918,29 @@ function Explore() {
                             </span>
 
                           </div>
+
+
+                          {viewMode === "list" && (
+
+                            <div className="list-status-inline">
+
+                              <span className="status-left new">
+                                🌱 New
+                              </span>
+
+                              <span
+                                className="status-right available"
+                                style={{
+                                  marginLeft: "0.02rem",
+                                }}
+                              >
+                                {
+                                  availabilityLabel
+                                }
+                              </span>
+
+                            </div>
+                          )}
 
 
                           <p className="price">
@@ -3283,134 +4103,231 @@ function Explore() {
       </section>
 
 
+
+      {/* SERVICE DETAILS POPUP */}
+      {selectedViewProvider && (
+        <div
+          className="service-view-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedViewProvider(null);
+          }}
+        >
+          <div className="service-view-modal" role="dialog" aria-modal="true" aria-label="Service details">
+            <button
+              type="button"
+              className="service-view-modal-close"
+              aria-label="Close service details"
+              onClick={() => setSelectedViewProvider(null)}
+            >×</button>
+
+            <div className="service-view-modal-image-wrap">
+              <span className="service-view-modal-badge">DIGITAL SERVICE</span>
+              <img
+                src={selectedViewProvider.image}
+                alt={selectedViewProvider.title || selectedViewProvider.name || "Service"}
+                className="service-view-modal-image"
+              />
+            </div>
+
+            <div className="service-view-modal-content">
+              <span className="service-view-modal-category">
+                {selectedViewProvider.category || "SERVICE"}
+              </span>
+
+              <h2>{selectedViewProvider.title || selectedViewProvider.name || "Service"}</h2>
+              <p className="service-view-modal-provider">
+                By {selectedViewProvider.full_name || selectedViewProvider.name || "Service Provider"}
+              </p>
+
+              <div className="service-view-modal-rating">
+                <span className="modal-stars">★★★★★</span>
+                <strong>{Number(selectedViewProvider.rating || 0).toFixed(1)}</strong>
+                <span>({Number(selectedViewProvider.reviews || 0)} reviews)</span>
+              </div>
+
+              <div className="service-view-modal-info">
+                <span className="service-view-modal-info-icon"><FaShieldAlt /></span>
+                <span>
+                  {selectedViewProvider.service_description || selectedViewProvider.bio ||
+                    "Connect with this service provider for complete service details, pricing and availability."}
+                </span>
+              </div>
+
+              <div className="service-view-modal-meta">
+                <div className="service-view-modal-meta-item">
+                  <FaMapMarkerAlt />
+                  <span>Location<strong>{selectedViewProvider.city || "Location not specified"}</strong></span>
+                </div>
+                <div className="service-view-modal-meta-item">
+                  <FaShieldAlt />
+                  <span>Availability<strong>{isAvailableThisWeek(selectedViewProvider) ? "Available this week" : "Currently unavailable"}</strong></span>
+                </div>
+                {selectedViewProvider.experience != null && (
+                  <div className="service-view-modal-meta-item">
+                    <FaAward />
+                    <span>Experience<strong>{selectedViewProvider.experience} {Number(selectedViewProvider.experience) === 1 ? "year" : "years"}</strong></span>
+                  </div>
+                )}
+                {selectedViewProvider.serviceMode && (
+                  <div className="service-view-modal-meta-item">
+                    <FaHeadset />
+                    <span>Service mode<strong>{selectedViewProvider.serviceMode}</strong></span>
+                  </div>
+                )}
+              </div>
+
+              <div className="service-view-modal-bottom">
+                <div className="service-view-modal-price">
+                  {selectedViewProvider.price_min != null
+                    ? `₹${Number(selectedViewProvider.price_min).toLocaleString("en-IN")}${selectedViewProvider.price_max != null ? ` – ₹${Number(selectedViewProvider.price_max).toLocaleString("en-IN")}` : "+"}`
+                    : "Contact for details"}
+                </div>
+
+                <div className="service-view-modal-actions">
+<button
+                    type="button"
+                    className="service-view-modal-add-btn"
+                    onClick={() => {
+                      setSelectedViewProvider(null);
+                      navigate(`/provider-profile/${selectedViewProvider.provider_id}?service=${selectedViewProvider.service_id}`);
+                    }}
+                  >
+                    <FaShoppingCart /> View Service
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TESTIMONIALS */}
       <section className="testimonial-section">
+        <div className="testimonial-orb testimonial-orb-one"></div>
+        <div className="testimonial-orb testimonial-orb-two"></div>
+        <div className="testimonial-spark testimonial-spark-one">✦</div>
+        <div className="testimonial-spark testimonial-spark-two">✦</div>
 
-        <div className="testimonial-wave"></div>
+        <div className="testimonial-heading">
+          <div className="testimonial-heading-copy">
+            <span className="testimonial-eyebrow">
+              Loved by our community
+            </span>
 
-        <h2 className="testimonial-title">
-          🌿 What Our Customers Say 🌿
-        </h2>
+            <h2 className="testimonial-title">
+              Real stories.
+              <span> Real experiences.</span>
+            </h2>
 
+            <p className="testimonial-subtitle">
+              Discover why customers choose NariBazar to find trusted local services and talented women-led businesses.
+            </p>
+          </div>
+
+          <div className="testimonial-rating-summary">
+            <div className="testimonial-rating-score">4.9</div>
+            <div className="testimonial-rating-details">
+              <div className="testimonial-summary-stars">★★★★★</div>
+              <span>Customer satisfaction</span>
+            </div>
+          </div>
+        </div>
 
         <div className="testimonial-grid">
+          <article className="testimonial-card testimonial-card-featured">
+            <div className="testimonial-card-top">
+              <span className="testimonial-index">01</span>
+              <span className="testimonial-verified">✓ Verified customer</span>
+            </div>
 
-
-          <div className="testimonial-card">
-
-            <div className="stars">
+            <div className="testimonial-stars" aria-label="5 out of 5 stars">
               ★★★★★
             </div>
 
-            <p>
+            <p className="testimonial-message">
               Found an amazing bridal artist within minutes. The process was smooth and trustworthy.
             </p>
 
-
-            <div className="customer-info">
-
+            <div className="testimonial-author">
               <img
-                src={
-                  customer1
-                }
+                src={customer1}
                 alt="Ayesha Khan"
               />
 
-
-              <div>
-
-                <h4>
-                  Ayesha Khan
-                </h4>
-
-                <span>
-                  Hyderabad
-                </span>
-
+              <div className="testimonial-author-copy">
+                <h4>Ayesha Khan</h4>
+                <span>Hyderabad</span>
               </div>
 
+              <div className="testimonial-author-mark">01</div>
+            </div>
+          </article>
+
+          <article className="testimonial-card">
+            <div className="testimonial-card-top">
+              <span className="testimonial-index">02</span>
+              <span className="testimonial-verified">✓ Verified customer</span>
             </div>
 
-          </div>
-
-
-          <div className="testimonial-card">
-
-            <div className="stars">
+            <div className="testimonial-stars" aria-label="5 out of 5 stars">
               ★★★★★
             </div>
 
-            <p>
+            <p className="testimonial-message">
               Excellent tailoring service. The quality exceeded my expectations.
             </p>
 
-
-            <div className="customer-info">
-
+            <div className="testimonial-author">
               <img
-                src={
-                  customer2
-                }
+                src={customer2}
                 alt="Sneha Reddy"
               />
 
-
-              <div>
-
-                <h4>
-                  Sneha Reddy
-                </h4>
-
-                <span>
-                  Hyderabad
-                </span>
-
+              <div className="testimonial-author-copy">
+                <h4>Sneha Reddy</h4>
+                <span>Hyderabad</span>
               </div>
 
+              <div className="testimonial-author-mark">02</div>
+            </div>
+          </article>
+
+          <article className="testimonial-card">
+            <div className="testimonial-card-top">
+              <span className="testimonial-index">03</span>
+              <span className="testimonial-verified">✓ Verified customer</span>
             </div>
 
-          </div>
-
-
-          <div className="testimonial-card">
-
-            <div className="stars">
+            <div className="testimonial-stars" aria-label="5 out of 5 stars">
               ★★★★★
             </div>
 
-            <p>
+            <p className="testimonial-message">
               NariBazar helped me discover local women-led businesses I never knew existed.
             </p>
 
-
-            <div className="customer-info">
-
+            <div className="testimonial-author">
               <img
-                src={
-                  customer3
-                }
+                src={customer3}
                 alt="Kavya Sharma"
               />
 
-
-              <div>
-
-                <h4>
-                  Kavya Sharma
-                </h4>
-
-                <span>
-                  Hyderabad
-                </span>
-
+              <div className="testimonial-author-copy">
+                <h4>Kavya Sharma</h4>
+                <span>Hyderabad</span>
               </div>
 
+              <div className="testimonial-author-mark">03</div>
             </div>
-
-          </div>
-
+          </article>
         </div>
 
+        <div className="testimonial-bottom-note">
+          <span className="testimonial-bottom-line"></span>
+          <span>Trusted experiences from the NariBazar community</span>
+          <span className="testimonial-bottom-line"></span>
+        </div>
       </section>
 
 

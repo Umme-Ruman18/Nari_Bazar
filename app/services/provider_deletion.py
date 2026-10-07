@@ -1,9 +1,12 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import or_
+from sqlalchemy import or_, inspect, text, bindparam
 from sqlalchemy.orm import Session
 
 from app.models.enquiry import Enquiry
+from app.models.booking import Booking
+from app.models.chat_message import ChatMessage
+from app.models.provider_certification import ProviderCertification
 from app.models.favorite import Favorite
 from app.models.offer import Offer
 from app.models.portfolio import Portfolio
@@ -62,6 +65,37 @@ def _delete_provider_records(
         Enquiry.provider_id == provider_id
     ).delete(synchronize_session=False)
 
+    db.query(Booking).filter(
+        Booking.provider_id == provider_id
+    ).delete(synchronize_session=False)
+
+    db.query(ChatMessage).filter(
+        ChatMessage.provider_id == provider_id
+    ).delete(synchronize_session=False)
+
+    db.query(ProviderCertification).filter(
+        ProviderCertification.provider_id == provider_id
+    ).delete(synchronize_session=False)
+
+    # Clean legacy tables that may not have SQLAlchemy models.
+    inspector = inspect(db.bind)
+    table_names = set(inspector.get_table_names())
+    if "provider_availability" in table_names:
+        columns = {c["name"] for c in inspector.get_columns("provider_availability")}
+        if "provider_id" in columns:
+            db.execute(text("DELETE FROM provider_availability WHERE provider_id = :provider_id"), {"provider_id": provider_id})
+        if service_ids and "service_id" in columns:
+            stmt = text("DELETE FROM provider_availability WHERE service_id IN :service_ids").bindparams(bindparam("service_ids", expanding=True))
+            db.execute(stmt, {"service_ids": service_ids})
+
+    if "wishlist" in table_names:
+        columns = {c["name"] for c in inspector.get_columns("wishlist")}
+        if "provider_id" in columns:
+            db.execute(text("DELETE FROM wishlist WHERE provider_id = :provider_id"), {"provider_id": provider_id})
+        if service_ids and "service_id" in columns:
+            stmt = text("DELETE FROM wishlist WHERE service_id IN :service_ids").bindparams(bindparam("service_ids", expanding=True))
+            db.execute(stmt, {"service_ids": service_ids})
+
     db.query(Service).filter(
         Service.provider_id == provider_id
     ).delete(synchronize_session=False)
@@ -88,7 +122,7 @@ def permanently_delete_provider(
 def purge_expired_provider_accounts(
     db: Session,
 ) -> int:
-    """Hard-delete provider accounts whose 30-day grace period has expired."""
+    """Hard-delete provider accounts whose 15-day grace period has expired."""
 
     now = utc_now_naive()
 

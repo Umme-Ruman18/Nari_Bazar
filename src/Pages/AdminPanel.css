@@ -1194,20 +1194,55 @@ button:disabled {
 }
 
 /* Individual card accents */
-.admin-container .admin-stat-card:nth-child(1)::before { background: #7c3aed; }
-.admin-container .admin-stat-card:nth-child(1) .admin-card-icon { background: #f3efff !important; border-color: #ddd2ff !important; color: #6d28d9 !important; }
+.admin-container .admin-stat-card:nth-child(1)::before {
+  background: #7c3aed;
+}
 
-.admin-container .admin-stat-card:nth-child(2)::before { background: #16a34a; }
-.admin-container .admin-stat-card:nth-child(2) .admin-card-icon { background: #ecfdf3 !important; border-color: #bbf7d0 !important; color: #15803d !important; }
+.admin-container .admin-stat-card:nth-child(1) .admin-card-icon {
+  background: #f3efff !important;
+  border-color: #ddd2ff !important;
+  color: #6d28d9 !important;
+}
 
-.admin-container .admin-stat-card:nth-child(3)::before { background: #f59e0b; }
-.admin-container .admin-stat-card:nth-child(3) .admin-card-icon { background: #fff8e7 !important; border-color: #fde7a8 !important; color: #c47a00 !important; }
+.admin-container .admin-stat-card:nth-child(2)::before {
+  background: #16a34a;
+}
 
-.admin-container .admin-stat-card:nth-child(4)::before { background: #ef4444; }
-.admin-container .admin-stat-card:nth-child(4) .admin-card-icon { background: #fff1f2 !important; border-color: #fecdd3 !important; color: #dc2626 !important; }
+.admin-container .admin-stat-card:nth-child(2) .admin-card-icon {
+  background: #ecfdf3 !important;
+  border-color: #bbf7d0 !important;
+  color: #15803d !important;
+}
 
-.admin-container .admin-stat-card:nth-child(5)::before { background: #db2777; }
-.admin-container .admin-stat-card:nth-child(5) .admin-card-icon { background: #fdf2f8 !important; border-color: #fbcfe8 !important; color: #be185d !important; }
+.admin-container .admin-stat-card:nth-child(3)::before {
+  background: #f59e0b;
+}
+
+.admin-container .admin-stat-card:nth-child(3) .admin-card-icon {
+  background: #fff8e7 !important;
+  border-color: #fde7a8 !important;
+  color: #c47a00 !important;
+}
+
+.admin-container .admin-stat-card:nth-child(4)::before {
+  background: #ef4444;
+}
+
+.admin-container .admin-stat-card:nth-child(4) .admin-card-icon {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #dc2626 !important;
+}
+
+.admin-container .admin-stat-card:nth-child(5)::before {
+  background: #db2777;
+}
+
+.admin-container .admin-stat-card:nth-child(5) .admin-card-icon {
+  background: #fdf2f8 !important;
+  border-color: #fbcfe8 !important;
+  color: #be185d !important;
+}
 
 @media (max-width: 1280px) {
   .admin-container .admin-stats-grid {
@@ -1449,6 +1484,7 @@ button:disabled {
     padding: 26px 23px !important;
   }
 }
+
 /* =========================================================
    COMPLETE PROVIDER REGISTRATION REVIEW
 ========================================================= */
@@ -1670,7 +1706,7 @@ button:disabled {
   font-size: 24px;
 }
 
-.admin-provider-title-block > p {
+.admin-provider-title-block>p {
   margin: 7px 0 0;
   color: #64748b;
   font-size: 12px;
@@ -1698,7 +1734,7 @@ button:disabled {
   grid-column: 1 / -1;
 }
 
-.admin-detail-item > span {
+.admin-detail-item>span {
   display: block;
   margin-bottom: 5px;
   color: #7c8799;
@@ -1708,7 +1744,7 @@ button:disabled {
   text-transform: uppercase;
 }
 
-.admin-detail-item > strong {
+.admin-detail-item>strong {
   display: block;
   color: #273244;
   font-size: 13px;
@@ -1833,7 +1869,7 @@ button:disabled {
   padding: 20px;
 }
 
-.admin-service-heading-copy > span {
+.admin-service-heading-copy>span {
   color: #aa188f;
   font-size: 10px;
   font-weight: 800;
@@ -1854,8 +1890,8 @@ button:disabled {
   font-size: 12px;
 }
 
-.admin-service-card > .admin-detail-grid,
-.admin-service-card > .admin-subsection {
+.admin-service-card>.admin-detail-grid,
+.admin-service-card>.admin-subsection {
   margin-left: 18px;
   margin-right: 18px;
 }
@@ -2126,4 +2162,135 @@ button:disabled {
     padding: 7px 11px;
     font-size: 11px;
   }
+}
+
+/* =========================================================
+   PROVIDER CERTIFICATIONS IN VIEW DETAILS
+   ========================================================= */
+
+.admin-certification-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-certification-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 13px;
+  background: #fffafd;
+  border: 1px solid #f1d9e7;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.admin-certification-card:hover {
+  transform: translateY(-2px);
+  background: #ffffff;
+  border-color: #d9a9cb;
+  box-shadow: 0 8px 22px rgba(170, 24, 143, 0.1);
+}
+
+.admin-certification-image,
+.admin-certification-icon {
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  border-radius: 9px;
+}
+
+.admin-certification-image {
+  display: block;
+  object-fit: cover;
+  border: 1px solid #ead8e3;
+  background: #ffffff;
+}
+
+.admin-certification-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f7edf8;
+  border: 1px solid #e4cfea;
+  color: #7024b6;
+  font-family: "Poppins", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-certification-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+.admin-certification-info strong {
+  overflow: hidden;
+  color: #14213d;
+  font-family: "Poppins", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-certification-info span {
+  color: #7a6573;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+@media (max-width: 700px) {
+  .admin-certification-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* Deleted-provider management */
+.status.deleted {
+  background: #fff0f5;
+  color: #a61e61;
+  border-color: #f3bfd7;
+}
+
+.permanent-delete-btn {
+  white-space: nowrap;
+  background: #8f1239 !important;
+}
+
+.permanent-delete-btn:hover:not(:disabled) {
+  background: #6f0f2d !important;
+}
+
+.admin-deletion-meta {
+  color: #9b1c60 !important;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .provider-actions .permanent-delete-btn {
+    white-space: normal;
+  }
+}
+
+
+/* Separate deleted-provider administration list */
+.deleted-providers-interface .provider-table-card {
+  border-top: 4px solid #b0256d;
+}
+.deleted-provider-stat-card {
+  border: 1px solid rgba(176, 37, 109, 0.22);
+}
+.empty-table-message {
+  text-align: center;
+  padding: 28px !important;
+  color: #756879;
 }

@@ -1,192 +1,833 @@
+/* =========================================================
+   NARIBAZAR
+   WHY CHOOSE SECTION
+   PREMIUM FLIP CARDS
+   ========================================================= */
+
+
+/* =========================================================
+   FONT IMPORT
+   ========================================================= */
+
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600&display=swap");
+
+
+/* =========================================================
+   RESET
+   ========================================================= */
+
+.why-section,
+.why-section * {
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   MAIN SECTION
+   ========================================================= */
+
 .why-section {
-  background: #fff5f8;
-  text-align: center;
   position: relative;
+
+  width: 100%;
+  min-height: 700px;
+
   overflow: hidden;
-  scroll-margin-top: 120px;
-  padding-top: 100px; 
+
+  padding: 78px 3% 100px;
+
+  background:
+    radial-gradient(circle at 5% 15%,
+      rgba(255, 193, 221, 0.28),
+      transparent 28%),
+    radial-gradient(circle at 95% 80%,
+      rgba(208, 184, 249, 0.24),
+      transparent 30%),
+    linear-gradient(135deg,
+      #fffafd 0%,
+      #fff7fb 50%,
+      #faf7ff 100%);
+
+  scroll-margin-top: 100px;
 }
-.why-section::before,
-.why-section::after {
-  content: "";
+
+
+/* =========================================================
+   BACKGROUND DECORATIONS
+   ========================================================= */
+
+.why-bg-shape {
   position: absolute;
-  width: 420px;
-  height: 420px;
-  background: radial-gradient(circle, rgba(255, 72, 145, 0.08), transparent 70%);
+
+  pointer-events: none;
+
   z-index: 0;
+
+  filter: blur(4px);
 }
 
-.why-section::before {
-  top: -150px;
-  left: -150px;
+
+.why-bg-one {
+  width: 340px;
+  height: 220px;
+
+  top: -130px;
+  left: -100px;
+
+  border-radius: 50%;
+
+  background:
+    rgba(255, 203, 226, 0.35);
+
+  transform: rotate(-18deg);
 }
 
-.why-section::after {
-  bottom: -150px;
-  right: -150px;
+
+.why-bg-two {
+  width: 320px;
+  height: 210px;
+
+  top: -110px;
+  right: -90px;
+
+  border-radius: 50%;
+
+  background:
+    rgba(221, 200, 250, 0.3);
+
+  transform: rotate(18deg);
 }
 
-.why-section > * {
+
+.why-bg-three {
+  width: 360px;
+  height: 230px;
+
+  bottom: -140px;
+  left: -110px;
+
+  border-radius: 50%;
+
+  background:
+    rgba(255, 213, 232, 0.3);
+}
+
+
+/* =========================================================
+   CONTAINER
+   ========================================================= */
+
+.why-container {
   position: relative;
-  z-index: 1;
-}
 
-.why-title {
-  margin: 0 0 14px;
-  font-size: clamp(1.8rem, 4vw, 3.2rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: #111827;
-  line-height: 1.15;
-}
+  z-index: 2;
 
-.why-subtitle {
-  max-width: 850px;
-  margin: 0 auto 70px;
-  font-size: clamp(1rem, 2vw, 1.2rem);
-  line-height: 1.8;
-  color: #667085;
-}
+  width: 100%;
 
-/* Same horizontal width as the header */
-.why-grid {
-  width: calc(100% - 120px);
-  max-width: 1500px;
+  max-width: 1400px;
+
   margin: 0 auto;
-
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 30px;
 }
+
+
+/* =========================================================
+   HEADING WRAPPER
+   ========================================================= */
+
+.why-heading-wrap {
+  width: 100%;
+
+  display: flex;
+
+  justify-content: center;
+
+  align-items: center;
+
+  margin-bottom: 50px;
+}
+
+
+/* =========================================================
+   WHY CHOOSE NARIBAZAR HEADING
+   ========================================================= */
+
+.why-choose-title {
+  font-family: "DM Sans", sans-serif;
+
+  font-size: clamp(32px, 4vw, 52px);
+
+  font-weight: 700;
+
+  line-height: 1.15;
+
+  text-align: center;
+
+  margin: 0;
+
+  letter-spacing: -0.8px;
+}
+
+
+/* =========================================================
+   HEADING COLORS
+   ========================================================= */
+
+/* "Why choose" */
+
+.why-choose-title .why-text {
+  color: #3b3048;
+}
+
+
+/* "Naribazar" */
+
+.why-choose-title .nari-text {
+  color: #7b2cbf;
+}
+
+
+/* =========================================================
+   CARDS GRID
+   ========================================================= */
+
+.why-cards {
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, 1fr);
+
+  gap: 28px;
+
+  width: 100%;
+}
+
+
+/* =========================================================
+   CARD WRAPPER
+   ========================================================= */
+
+.why-card-wrapper {
+  position: relative;
+
+  height: 245px;
+
+  perspective: 1400px;
+
+  cursor: pointer;
+
+  border-radius: 20px;
+
+  animation:
+    whyCardAppear 0.7s ease both;
+}
+
+
+.why-card-wrapper:nth-child(1) {
+  animation-delay: 0.05s;
+}
+
+
+.why-card-wrapper:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+
+.why-card-wrapper:nth-child(3) {
+  animation-delay: 0.15s;
+}
+
+
+.why-card-wrapper:nth-child(4) {
+  animation-delay: 0.2s;
+}
+
+
+.why-card-wrapper:nth-child(5) {
+  animation-delay: 0.25s;
+}
+
+
+.why-card-wrapper:nth-child(6) {
+  animation-delay: 0.3s;
+}
+
+
+/* =========================================================
+   CARD ENTRANCE
+   ========================================================= */
+
+@keyframes whyCardAppear {
+
+  from {
+    opacity: 0;
+
+    transform:
+      translateY(28px);
+  }
+
+  to {
+    opacity: 1;
+
+    transform:
+      translateY(0);
+  }
+
+}
+
+
+/* =========================================================
+   CARD
+   ========================================================= */
 
 .why-card {
-  background: #fff;
-  border: 2px solid #ffd6e7;
-  border-radius: 28px;
-  padding: 45px 30px;
-  box-shadow: 0 12px 40px rgba(255, 71, 148, 0.08);
-  transition: 0.35s;
+  position: relative;
+
+  width: 100%;
+  height: 100%;
+
+  transform-style: preserve-3d;
+
+  border-radius: 20px;
+
+  transition:
+    transform 0.85s cubic-bezier(0.22,
+      0.61,
+      0.36,
+      1);
 }
 
-.why-card:hover {
-  transform: translateY(-10px);
-  border-color: #ff2e88;
-  box-shadow: 0 22px 55px rgba(255, 71, 148, 0.18);
+
+/* =========================================================
+   FLIP
+   ========================================================= */
+
+.why-card-wrapper.is-flipped .why-card {
+  transform:
+    rotateY(180deg);
 }
 
-.why-icon {
-  width: 110px;
-  height: 110px;
-  margin: 0 auto 28px;
+
+/* =========================================================
+   HOVER
+   ========================================================= */
+
+.why-card-wrapper:hover .why-card {
+  transform:
+    translateY(-7px);
+}
+
+
+.why-card-wrapper.is-flipped:hover .why-card {
+  transform:
+    translateY(-7px) rotateY(180deg);
+}
+
+
+/* =========================================================
+   CARD FACES
+   ========================================================= */
+
+.why-card-face {
+  position: absolute;
+
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  padding: 27px 28px;
+
   display: flex;
+
+  flex-direction: column;
+
+  overflow: hidden;
+
+  border-radius: 20px;
+
+  backface-visibility: hidden;
+
+  -webkit-backface-visibility: hidden;
+
+  border:
+    1px solid rgba(255, 255, 255, 0.82);
+
+  box-shadow:
+    0 12px 32px rgba(91, 51, 125, 0.08);
+
+  transition:
+    box-shadow 0.4s ease,
+    border-color 0.4s ease;
+}
+
+
+/* =========================================================
+   FRONT
+   ========================================================= */
+
+.why-card-front {
+  transform:
+    rotateY(0deg);
+}
+
+
+/* =========================================================
+   BACK
+   ========================================================= */
+
+.why-card-back {
+  transform:
+    rotateY(180deg);
+
+  background:
+    radial-gradient(circle at 100% 0%,
+      rgba(225, 194, 248, 0.32),
+      transparent 36%),
+    linear-gradient(145deg,
+      #ffffff,
+      #faf3ff);
+}
+
+
+/* =========================================================
+   CARD COLORS
+   ========================================================= */
+
+.card-pink .why-card-front {
+
+  background:
+    radial-gradient(circle at 100% 0%,
+      rgba(255, 180, 215, 0.38),
+      transparent 36%),
+    linear-gradient(145deg,
+      #fffaf3,
+      #fff0f7);
+}
+
+
+.card-purple .why-card-front {
+
+  background:
+    radial-gradient(circle at 100% 0%,
+      rgba(208, 183, 255, 0.35),
+      transparent 36%),
+    linear-gradient(145deg,
+      #fcf9ff,
+      #f3edff);
+}
+
+
+.card-blue .why-card-front {
+
+  background:
+    radial-gradient(circle at 100% 0%,
+      rgba(177, 222, 255, 0.3),
+      transparent 36%),
+    linear-gradient(145deg,
+      #f9fcff,
+      #eef8fc);
+}
+
+
+.card-peach .why-card-front {
+
+  background:
+    radial-gradient(circle at 100% 0%,
+      rgba(255, 193, 163, 0.28),
+      transparent 36%),
+    linear-gradient(145deg,
+      #fffaf5,
+      #fff0e9);
+}
+
+
+.card-green .why-card-front {
+
+  background:
+    radial-gradient(circle at 100% 0%,
+      rgba(185, 235, 211, 0.3),
+      transparent 36%),
+    linear-gradient(145deg,
+      #f8fffb,
+      #effaf4);
+}
+
+
+.card-lavender .why-card-front {
+
+  background:
+    radial-gradient(circle at 100% 0%,
+      rgba(219, 193, 255, 0.35),
+      transparent 36%),
+    linear-gradient(145deg,
+      #fdfaff,
+      #f4efff);
+}
+
+
+/* =========================================================
+   FRONT ICON
+   ========================================================= */
+
+.why-card-icon {
+  position: absolute;
+
+  top: 23px;
+  right: 25px;
+
+  width: 31px;
+  height: 31px;
+
+  display: flex;
+
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #ff71b9, #ff007f);
-  color: #fff;
-  box-shadow: 0 16px 36px rgba(255, 71, 148, 0.3);
-  transition: 0.3s;
+
+  color: #8c829d;
+
+  opacity: 0.8;
+
+  transition:
+    transform 0.45s ease,
+    opacity 0.4s ease;
 }
 
-.why-icon svg {
-  width: 56%;
-  height: 56%;
-  display: block;
+
+.why-card-icon svg {
+  width: 100%;
+  height: 100%;
 }
 
-.why-card:hover .why-icon {
-  transform: scale(1.08) rotate(-3deg);
+
+.why-card-wrapper:hover .why-card-icon {
+
+  transform:
+    translateY(-3px) rotate(8deg) scale(1.1);
+
+  opacity: 1;
 }
+
+
+/* =========================================================
+   BACK ICON
+   ========================================================= */
+
+.back-icon {
+
+  width: 42px;
+  height: 42px;
+
+  margin-bottom: 14px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  color: #913ab5;
+}
+
+
+.back-icon svg {
+
+  width: 100%;
+  height: 100%;
+}
+
+
+/* =========================================================
+   CARD LABEL
+   ========================================================= */
+
+.why-card-label {
+
+  margin-top: 30px;
+
+  margin-bottom: 9px;
+
+  color: #81798d;
+
+  font-family:
+    "DM Sans",
+    sans-serif;
+
+  font-size: 9px;
+
+  font-weight: 700;
+
+  letter-spacing: 2.2px;
+}
+
+
+.why-card-back .why-card-label {
+
+  margin-top: 0;
+
+  color: #a13c98;
+}
+
+
+/* =========================================================
+   CARD TITLE
+   ========================================================= */
 
 .why-card h3 {
-  margin: 0 0 16px;
-  font-size: clamp(1.4rem, 2vw, 2rem);
-  color: #111827;
+
+  margin: 0 0 9px;
+
+  max-width: 280px;
+
+  color: #27203d;
+
+  font-family:
+    "DM Sans",
+    sans-serif;
+
+  font-size: 18px;
+
+  line-height: 1.25;
+
+  font-weight: 700;
+
+  letter-spacing: -0.2px;
 }
+
+
+/* =========================================================
+   CARD TEXT
+   ========================================================= */
 
 .why-card p {
+
   margin: 0;
-  font-size: clamp(0.95rem, 1.5vw, 1.1rem);
-  line-height: 1.8;
-  color: #667085;
+
+  max-width: 300px;
+
+  color: #686276;
+
+  font-family:
+    "DM Sans",
+    sans-serif;
+
+  font-size: 13px;
+
+  line-height: 1.58;
+
+  font-weight: 500;
 }
 
-@media (max-width: 1100px) {
-  .why-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+
+/* =========================================================
+   FLIP HINT
+   ========================================================= */
+
+.flip-hint {
+
+  margin-top: auto;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  color: #8b8496;
+
+  font-family:
+    "DM Sans",
+    sans-serif;
+
+  font-size: 8px;
+
+  font-weight: 700;
+
+  letter-spacing: 1.8px;
+
+  transition:
+    color 0.3s ease,
+    transform 0.3s ease;
 }
 
-@media (max-width: 768px) {
+
+.flip-arrow {
+
+  font-size: 15px;
+
+  line-height: 1;
+
+  transition:
+    transform 0.45s ease;
+}
+
+
+.why-card-wrapper:hover .flip-hint {
+
+  color: #9139b2;
+
+  transform:
+    translateX(2px);
+}
+
+
+.why-card-wrapper:hover .flip-arrow {
+
+  transform:
+    rotate(180deg);
+}
+
+
+/* =========================================================
+   HOVER SHADOW
+   ========================================================= */
+
+.why-card-wrapper:hover .why-card-face {
+
+  box-shadow:
+    0 20px 45px rgba(91, 46, 125, 0.15);
+
+  border-color:
+    rgba(218, 174, 225, 0.6);
+}
+
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 900px) {
+
   .why-section {
-    padding: 70px 6%;
+
+    padding:
+      70px 5% 90px;
   }
 
-  .why-grid {
-    width: 100%;
-    grid-template-columns: 1fr;
-    gap: 24px;
+
+  .why-choose-title {
+
+    font-size: 40px;
+
+    letter-spacing: -0.8px;
   }
 
-  .why-subtitle {
-    margin-bottom: 45px;
+
+  .why-cards {
+
+    grid-template-columns:
+      repeat(2, 1fr);
+
+    gap: 22px;
   }
 
-  .why-card {
-    padding: 36px 24px;
+
+  .why-card-wrapper {
+
+    height: 240px;
   }
 
-  .why-icon {
-    width: 90px;
-    height: 90px;
-  }
 }
 
-@media (max-width: 480px) {
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 650px) {
+
   .why-section {
-    padding: 60px 5%;
+
+    padding:
+      60px 20px 80px;
   }
 
-  .why-section::before,
-  .why-section::after {
-    width: 220px;
-    height: 220px;
+
+  .why-heading-wrap {
+
+    margin-bottom: 42px;
   }
 
-  .why-grid {
-    width: 100%;
+
+  .why-choose-title {
+
+    font-size: 32px;
+
+    line-height: 1.15;
+
+    letter-spacing: -0.6px;
   }
 
-  .why-card {
-    padding: 28px 20px;
-    border-radius: 22px;
+
+  .why-cards {
+
+    grid-template-columns:
+      1fr;
+
+    gap: 18px;
   }
 
-  .why-icon {
-    width: 76px;
-    height: 76px;
-    margin-bottom: 20px;
+
+  .why-card-wrapper {
+
+    height: 235px;
   }
+
+
+  .why-card-face {
+
+    padding:
+      25px 23px;
+  }
+
 
   .why-card h3 {
-    font-size: 1.3rem;
+
+    font-size: 17px;
   }
+
 
   .why-card p {
-    font-size: 0.95rem;
+
+    font-size: 13px;
   }
 
-  .why-title {
-    font-size: 2rem;
-  }
 }
 
-@media (max-width: 360px) {
-  .why-title {
-    font-size: 1.7rem;
+
+/* =========================================================
+   VERY SMALL MOBILE
+   ========================================================= */
+
+@media (max-width: 400px) {
+
+  .why-choose-title {
+
+    font-size: 28px;
+
+    letter-spacing: -0.5px;
   }
 
-  .why-card {
-    padding: 24px 18px;
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .why-card,
+  .why-card-face,
+  .why-card-icon,
+  .flip-hint,
+  .flip-arrow {
+
+    transition: none;
   }
+
+
+  .why-card-wrapper {
+
+    animation: none;
+  }
+
 }

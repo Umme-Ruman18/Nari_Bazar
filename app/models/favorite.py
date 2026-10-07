@@ -1,5 +1,9 @@
-from sqlalchemy import Column, ForeignKey, String
-from sqlalchemy.dialects.mysql import INTEGER
+from sqlalchemy import (
+    Column,
+    Integer,
+    ForeignKey,
+    String,
+)
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -9,20 +13,20 @@ class Favorite(Base):
     __tablename__ = "favorites"
 
     id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         primary_key=True,
         index=True,
         autoincrement=True,
     )
 
     user_id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
 
     service_id = Column(
-        INTEGER(unsigned=True),
+        Integer,
         ForeignKey("services.id", ondelete="CASCADE"),
         nullable=False,
     )

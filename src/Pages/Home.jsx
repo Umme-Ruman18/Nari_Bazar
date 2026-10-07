@@ -1,5 +1,6 @@
 import Hero from "../Components/Hero";
 import BrowseCategories from "../Components/BrowseCategories";
+import RecommendedServices from "../Components/RecommendedServices";
 import CategoryServices from "../Components/CategoryServices";
 import WhyChoose from "../Components/WhyChoose";
 import ProviderNetwork from "../Components/ProviderNetwork";
@@ -15,6 +16,9 @@ const Home = () => {
 
       {/* Browse Categories */}
       <BrowseCategories />
+
+      {/* Recommended Services */}
+      <RecommendedServices />
 
       {/* Category Services */}
       <CategoryServices />

@@ -330,11 +330,12 @@ body {
     transition: .35s;
 }
 
-.register-option-card svg {
+.register-option-card .register-option-icon {
     width: 24px;
     height: 24px;
     color: var(--color-gold);
     flex-shrink: 0;
+    stroke: currentColor;
 }
 
 .register-option-card h4 {
@@ -428,8 +429,11 @@ body {
   position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
   width: 20px; height: 20px; color: rgba(255,255,255,.78); z-index: 2;
   pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
 }
-.input-box .login-field-icon svg { width: 100%; height: 100%; display: block; }
+.input-box .login-field-icon svg {
+  width: 100%; height: 100%; display: block;
+}
 .login-form-card .input-box input { padding-left: 50px !important; }
 .login-form-card .input-box input.login-otp-input {
   padding-left: 18px !important; padding-right: 18px !important;
@@ -452,4 +456,193 @@ body {
     padding-left: 14px !important; padding-right: 14px !important;
     letter-spacing: .45em !important; font-size: 16px !important;
   }
+}
+
+/* ===== Home arrow before Welcome Back ===== */
+.login-header { position: relative; }
+.login-home-arrow {
+    position: absolute; left: 0; top: 5px; width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(255,255,255,.22); border-radius: 50%;
+    background: rgba(255,255,255,.08); color: #fff; font-family: var(--font-body);
+    font-size: 22px; line-height: 1; cursor: pointer; transition: .25s ease; z-index: 2;
+}
+.login-home-arrow:hover { transform: translateX(-2px); background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.38); }
+@media (max-width: 480px) { .login-home-arrow { left: -2px; top: 0; width: 32px; height: 32px; font-size: 21px; } }
+
+
+/* =========================================================
+   UNIFIED INPUT BOX STYLE
+   All Login fields use the same base background/color.
+   ========================================================= */
+
+.login-form-card .input-box input,
+.login-form-card .input-box input[type="text"],
+.login-form-card .input-box input[type="tel"],
+.login-form-card .input-box input[type="email"],
+.login-form-card .input-box input[type="password"],
+.login-form-card .input-box input[type="number"] {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 2px solid rgba(255, 255, 255, 0.30) !important;
+  border-radius: 14px !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  outline: none !important;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease !important;
+}
+
+.login-form-card .input-box input::placeholder {
+  color: rgba(255, 255, 255, 0.55) !important;
+  opacity: 1 !important;
+}
+
+/* Keep the same background on focus.
+   Only the border/glow changes. */
+.login-form-card .input-box input:focus {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: #D946EF !important;
+  box-shadow:
+    0 0 0 3px rgba(217, 70, 239, 0.20),
+    0 0 15px rgba(217, 70, 239, 0.22) !important;
+  outline: none !important;
+}
+
+/* Keep the same background on hover. */
+.login-form-card .input-box input:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.42) !important;
+}
+
+/* Prevent Chrome autofill from showing a different yellow/brown/blue color.
+   NOTE: the wrapper in Login.jsx is .login-page, not .login-container —
+   the old selector below never matched anything, so autofill's own
+   default light background always won out. Fixed to the real class. */
+.login-page .input-box input:-webkit-autofill,
+.login-page .input-box input:-webkit-autofill:hover,
+.login-page .input-box input:-webkit-autofill:focus,
+.login-page .input-box input:-webkit-autofill:active {
+  -webkit-text-fill-color: #ffffff !important;
+  -webkit-box-shadow:
+    0 0 0 1000px rgba(255, 255, 255, 0.08) inset !important;
+  box-shadow:
+    0 0 0 1000px rgba(255, 255, 255, 0.08) inset !important;
+  caret-color: #ffffff !important;
+  transition: background-color 5000s ease-in-out 0s !important;
+}
+
+/* ==========================================
+   POPUP OVERLAY + BASE CONFIRM-POPUP
+   (needed here because Login.jsx renders its own popup via createPortal
+   and only imports Login.css, not Register.css)
+========================================== */
+
+.popup-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 4, 14, .62);
+  backdrop-filter: blur(7px) saturate(120%);
+  -webkit-backdrop-filter: blur(7px) saturate(120%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.confirm-popup {
+  width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 35px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .45);
+  text-align: center;
+}
+
+.popup-buttons {
+  display: flex;
+  gap: 15px;
+}
+
+.popup-buttons button {
+  flex: 1;
+  height: 50px;
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .3s;
+}
+
+.popup-confirm {
+  background: linear-gradient(135deg, #7E22CE, #DB2777);
+  color: white;
+}
+
+.popup-confirm:hover {
+  transform: translateY(-2px);
+}
+
+/* ==========================================
+   ICON CONFIRM POPUP (OTP Sent / Login Successful)
+   White card, purple text, ~60% scale of the default popup.
+========================================== */
+
+.popup-overlay .confirm-popup.icon-confirm-popup,
+div.icon-confirm-popup {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
+
+.icon-confirm-popup {
+  width: 252px;                 /* ~60% of the 420px default */
+  max-width: 90vw;
+  padding: 21px;                 /* ~60% of 35px */
+  background: #ffffff !important;
+  border: 1px solid rgba(126, 34, 206, 0.15) !important;
+  box-shadow: 0 12px 30px rgba(0,0,0,.25) !important;
+}
+
+.icon-popup-icon-wrap {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7E22CE;               /* icon strokes use currentColor */
+}
+
+.icon-popup-icon-wrap .popup-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.icon-confirm-popup h3 {
+  color: #7E22CE !important;
+  font-size: 16.8px;            /* ~60% of 28px */
+  margin-bottom: 7px;
+}
+
+.icon-confirm-popup p {
+  color: #6B21A8 !important;
+  font-size: 12.6px;
+  line-height: 1.6;
+  margin-bottom: 18px;
+}
+
+.icon-popup-buttons {
+  gap: 9px;
+}
+
+.icon-popup-buttons button {
+  height: 30px;                 
+  border-radius: 7px;
+  font-size: 13px;
 }

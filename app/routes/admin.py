@@ -1,4 +1,5 @@
 from typing import Any, Optional
+from datetime import timedelta
 import re
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,10 +14,13 @@ from app.models.favorite import Favorite
 from app.models.offer import Offer
 from app.models.portfolio import Portfolio
 from app.models.provider import Provider
+from app.models.provider_certification import ProviderCertification
 from app.models.review import Review
 from app.models.service import Service
 from app.models.user import User
 from app.schemas.category_schema import CategorySchema
+from app.services.provider_deletion import permanently_delete_provider, utc_now_naive
+from app.services.rag_index_service import index_service
 
 router = APIRouter()
 
@@ -46,6 +50,13 @@ def _provider_details_payload(
     db: Session,
 ) -> dict[str, Any]:
     category_names = _category_name_map(db)
+
+    certifications = (
+        db.query(ProviderCertification)
+        .filter(ProviderCertification.provider_id == provider.id)
+        .order_by(ProviderCertification.id.asc())
+        .all()
+    )
 
     services = (
         db.query(Service)
@@ -88,6 +99,7 @@ def _provider_details_payload(
                 "service_name": service.service_name,
                 "custom_service_title": service.custom_service_title,
                 "service_bio": service.service_bio,
+                "experience": service.experience,
                 "service_profile_image": service.service_profile_image,
                 "is_item_available": bool(service.is_item_available),
                 "service_mode": service.service_mode,
@@ -144,9 +156,23 @@ def _provider_details_payload(
         "profile_image": provider.profile_image,
         "created_at": provider.created_at,
         "updated_at": provider.updated_at,
+        "deletion_requested_at": provider.deletion_requested_at,
+        "permanent_delete_at": provider.permanent_delete_at,
+        "deletion_source": provider.deletion_source,
+        "is_deleted": provider.deletion_requested_at is not None,
         "service_count": len(service_payloads),
         "offer_count": offer_count,
         "portfolio_count": portfolio_count,
+        "certifications": [
+            {
+                "id": certification.id,
+                "provider_id": certification.provider_id,
+                "file_url": certification.file_url,
+                "file_name": certification.file_name,
+                "uploaded_at": certification.uploaded_at,
+            }
+            for certification in certifications
+        ],
         "services": service_payloads,
     }
 
@@ -166,6 +192,17 @@ def get_all_providers(db: Session = Depends(get_db)):
 # ===============================
 # GET COMPLETE PROVIDER DETAILS
 # ===============================
+@router.get("/providers/deleted")
+def get_deleted_providers(db: Session = Depends(get_db)):
+    """Return only providers deleted by admin and still in the recovery window."""
+    return (
+        db.query(Provider)
+        .filter(Provider.deletion_requested_at.isnot(None))
+        .order_by(Provider.deletion_requested_at.desc(), Provider.id.desc())
+        .all()
+    )
+
+
 @router.get("/providers/{provider_id}/details")
 def get_complete_provider_details(
     provider_id: int,
@@ -416,156 +453,113 @@ def reject_provider(
 
 
 # ===============================
-# DELETE PROVIDER AND RELATED DATA
+# SOFT DELETE PROVIDER
 # ===============================
 @router.delete("/providers/{provider_id}")
 def delete_provider_and_related_data(
     provider_id: int,
     db: Session = Depends(get_db),
 ):
-    provider = (
-        db.query(Provider)
-        .filter(Provider.id == provider_id)
-        .first()
-    )
+    """Hide a provider immediately and keep the account recoverable for 15 days."""
+
+    provider = db.query(Provider).filter(Provider.id == provider_id).first()
 
     if not provider:
-        raise HTTPException(
-            status_code=404,
-            detail="Provider not found",
-        )
+        raise HTTPException(status_code=404, detail="Provider not found")
 
-    try:
-        service_rows = (
-            db.query(Service.id)
-            .filter(Service.provider_id == provider_id)
-            .all()
-        )
-        service_ids = [row[0] for row in service_rows]
-
-        # Delete rows linked directly to the provider.
-        db.query(Review).filter(
-            Review.provider_id == provider_id
-        ).delete(synchronize_session=False)
-
-        db.query(Enquiry).filter(
-            Enquiry.provider_id == provider_id
-        ).delete(synchronize_session=False)
-
-        # Delete rows linked through services.
-        if service_ids:
-            db.query(Favorite).filter(
-                Favorite.service_id.in_(service_ids)
-            ).delete(synchronize_session=False)
-
-            db.query(Portfolio).filter(
-                Portfolio.service_id.in_(service_ids)
-            ).delete(synchronize_session=False)
-
-            db.query(Offer).filter(
-                Offer.service_id.in_(service_ids)
-            ).delete(synchronize_session=False)
-
-            # This also covers review rows whose provider_id may be incorrect
-            # but whose service still belongs to this provider.
-            db.query(Review).filter(
-                Review.service_id.in_(service_ids)
-            ).delete(synchronize_session=False)
-
-        # Support older tables that may still exist in the database but do not
-        # have SQLAlchemy models in this project.
-        inspector = inspect(db.bind)
-        table_names = set(inspector.get_table_names())
-
-        if "wishlist" in table_names:
-            wishlist_columns = {
-                column["name"]
-                for column in inspector.get_columns("wishlist")
-            }
-
-            if "provider_id" in wishlist_columns:
-                db.execute(
-                    text(
-                        "DELETE FROM wishlist "
-                        "WHERE provider_id = :provider_id"
-                    ),
-                    {"provider_id": provider_id},
-                )
-
-            if service_ids and "service_id" in wishlist_columns:
-                statement = text(
-                    "DELETE FROM wishlist "
-                    "WHERE service_id IN :service_ids"
-                ).bindparams(
-                    bindparam("service_ids", expanding=True)
-                )
-                db.execute(statement, {"service_ids": service_ids})
-
-        if "provider_availability" in table_names:
-            availability_columns = {
-                column["name"]
-                for column in inspector.get_columns(
-                    "provider_availability"
-                )
-            }
-
-            if "provider_id" in availability_columns:
-                db.execute(
-                    text(
-                        "DELETE FROM provider_availability "
-                        "WHERE provider_id = :provider_id"
-                    ),
-                    {"provider_id": provider_id},
-                )
-
-            if service_ids and "service_id" in availability_columns:
-                statement = text(
-                    "DELETE FROM provider_availability "
-                    "WHERE service_id IN :service_ids"
-                ).bindparams(
-                    bindparam("service_ids", expanding=True)
-                )
-                db.execute(statement, {"service_ids": service_ids})
-
-        # Some older database versions used service_offers instead of offers.
-        if service_ids and "service_offers" in table_names:
-            old_offer_columns = {
-                column["name"]
-                for column in inspector.get_columns("service_offers")
-            }
-
-            if "service_id" in old_offer_columns:
-                statement = text(
-                    "DELETE FROM service_offers "
-                    "WHERE service_id IN :service_ids"
-                ).bindparams(
-                    bindparam("service_ids", expanding=True)
-                )
-                db.execute(statement, {"service_ids": service_ids})
-
-        db.query(Service).filter(
-            Service.provider_id == provider_id
-        ).delete(synchronize_session=False)
-
-        db.delete(provider)
-        db.commit()
-
+    if provider.deletion_requested_at is not None:
         return {
-            "message": "Provider and all related records deleted successfully",
-            "provider_id": provider_id,
+            "message": "Provider is already scheduled for deletion.",
+            "provider_id": provider.id,
+            "deletion_requested_at": provider.deletion_requested_at,
+            "permanent_delete_at": provider.permanent_delete_at,
+            "is_deleted": True,
         }
 
-    except Exception as error:
-        db.rollback()
-        print("Provider deletion error:", str(error))
+    requested_at = utc_now_naive()
+    provider.deletion_requested_at = requested_at
+    provider.deletion_source = "admin"
+    provider.permanent_delete_at = requested_at + timedelta(days=15)
 
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                "Unable to delete provider. "
-                "Check the backend terminal for the related table error."
-            ),
-        ) from error
+    # RAG/vector search is optional. Do not query rag_documents here because
+    # the PostgreSQL vector extension may not be installed. Public listings
+    # are already hidden by deletion_requested_at.
+    db.commit()
+    db.refresh(provider)
+
+    return {
+        "message": "Provider account deleted by admin and scheduled for permanent deletion in 15 days.",
+        "provider_id": provider.id,
+        "deletion_requested_at": provider.deletion_requested_at,
+        "permanent_delete_at": provider.permanent_delete_at,
+        "deletion_source": provider.deletion_source,
+        "is_deleted": True,
+    }
+
+
+# ===============================
+# RESTORE PROVIDER
+# ===============================
+@router.put("/providers/{provider_id}/restore")
+def restore_provider(
+    provider_id: int,
+    db: Session = Depends(get_db),
+):
+    provider = db.query(Provider).filter(Provider.id == provider_id).first()
+
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+
+    if provider.deletion_requested_at is None:
+        return {"message": "Provider account is already active.", "provider": provider, "is_deleted": False}
+
+    if provider.permanent_delete_at is not None and utc_now_naive() >= provider.permanent_delete_at:
+        raise HTTPException(status_code=410, detail="The recovery period has expired. This account can no longer be restored.")
+
+    provider.deletion_requested_at = None
+    provider.permanent_delete_at = None
+    provider.deletion_source = None
+    db.commit()
+    db.refresh(provider)
+
+    services = db.query(Service).filter(Service.provider_id == provider.id).all()
+    for service in services:
+        try:
+            index_service(db=db, service=service)
+        except Exception as error:
+            print(f"RAG restore failed for service {service.id}:", repr(error))
+            db.rollback()
+
+    return {
+        "message": "Provider account restored successfully.",
+        "provider": provider,
+        "is_deleted": False,
+    }
+
+
+# ===============================
+# PERMANENTLY DELETE PROVIDER
+# ===============================
+@router.delete("/providers/{provider_id}/permanent")
+def permanently_delete_provider_from_admin(
+    provider_id: int,
+    db: Session = Depends(get_db),
+):
+    provider = db.query(Provider).filter(Provider.id == provider_id).first()
+
+    if not provider:
+        raise HTTPException(status_code=404, detail="Provider not found")
+
+    try:
+        permanently_delete_provider(db, provider)
+    except Exception as error:
+        print("Permanent provider deletion error:", repr(error))
+        raise HTTPException(status_code=500, detail="Unable to permanently delete provider and related records.") from error
+
+    return {
+        "message": "Provider account and all related records were permanently deleted.",
+        "provider_id": provider_id,
+    }
 
 
 # ===============================
