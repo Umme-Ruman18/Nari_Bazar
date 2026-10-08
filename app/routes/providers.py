@@ -7,6 +7,7 @@ from app.database import get_db
 
 from app.models.provider import Provider
 from app.models.service import Service
+from app.models.category import Category
 from app.models.rag_document import RagDocument
 
 from app.services.provider_deletion import utc_now_naive
@@ -20,6 +21,32 @@ from app.schemas.provider_schema import (
 )
 
 router = APIRouter()
+
+
+def provider_to_dict(p: Provider) -> dict:
+    return {
+        "id": p.id,
+        "full_name": p.full_name,
+        "phone": p.phone,
+        "email": p.email,
+        "city": p.city,
+        "pin_code": p.pin_code,
+        "category_id": p.category_id,
+        "bio": p.bio,
+        "service_description": p.service_description,
+        "id_type": str(p.id_type) if p.id_type else None,
+        "id_document_url": p.id_document_url,
+        "status": str(p.status) if p.status else "pending",
+        "rejection_reason": p.rejection_reason,
+        "is_available": bool(p.is_available) if p.is_available is not None else True,
+        "is_phone_verified": bool(p.is_phone_verified) if p.is_phone_verified is not None else False,
+        "avg_rating": float(p.avg_rating) if p.avg_rating is not None else 0.0,
+        "ratings_count": p.ratings_count or 0,
+        "completed_enquiries_count": p.completed_enquiries_count or 0,
+        "profile_image": p.profile_image,
+        "created_at": p.created_at.isoformat() if p.created_at and hasattr(p.created_at, 'isoformat') else (str(p.created_at) if p.created_at else None),
+        "updated_at": p.updated_at.isoformat() if p.updated_at and hasattr(p.updated_at, 'isoformat') else (str(p.updated_at) if p.updated_at else None),
+    }
 
 
 # =========================================================
@@ -85,6 +112,20 @@ def register_provider(
         clean_phone = None
 
     # -----------------------------------------------------
+    # CHECK CATEGORY VALIDITY
+    # -----------------------------------------------------
+
+    valid_category_id = provider.category_id
+    if valid_category_id is not None:
+        cat_exists = (
+            db.query(Category)
+            .filter(Category.id == valid_category_id)
+            .first()
+        )
+        if not cat_exists:
+            valid_category_id = None
+
+    # -----------------------------------------------------
     # CREATE NEW PROVIDER
     # -----------------------------------------------------
 
@@ -100,7 +141,7 @@ def register_provider(
 
         pin_code=provider.pin_code,
 
-        category_id=provider.category_id,
+        category_id=valid_category_id,
 
         bio=provider.bio,
 
@@ -115,9 +156,17 @@ def register_provider(
         status="pending"
     )
 
-    db.add(new_provider)
-    db.commit()
-    db.refresh(new_provider)
+    try:
+        db.add(new_provider)
+        db.commit()
+        db.refresh(new_provider)
+    except Exception as exc:
+        db.rollback()
+        print("Provider registration commit error:", repr(exc))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unable to register provider account: {str(exc)}"
+        )
 
     # No RAG indexing here because provider has no service yet.
     # RAG indexing happens when the service is created.
@@ -126,7 +175,7 @@ def register_provider(
         "success": True,
         "message": "Provider registered successfully",
         "provider_id": new_provider.id,
-        "provider": new_provider
+        "provider": provider_to_dict(new_provider)
     }
 
 
@@ -464,7 +513,7 @@ def update_provider(
     return {
         "success": True,
         "message": "Provider updated successfully",
-        "provider": existing
+        "provider": provider_to_dict(existing)
     }
 
 
