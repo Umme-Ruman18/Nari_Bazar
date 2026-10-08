@@ -1,4 +1,4 @@
-const API_URL = "http://127.0.0.1:8000/api/v1/rag/chat";
+const API_URL = "https://api.naribazar.in/api/v1/rag/chat";
 
 export async function sendMessageToAI(message) {
   try {
