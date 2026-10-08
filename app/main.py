@@ -83,6 +83,59 @@ from app.routes.enquiry import router as enquiry_router
 # Create database tables & vector extension
 # ---------------------------------------------------------
 
+def seed_default_categories_safely():
+    """Seed initial categories in PostgreSQL database if missing or empty."""
+    default_categories = [
+        {"id": 1, "name": "Beauty & Wellness", "slug": "beauty-wellness"},
+        {"id": 2, "name": "Mehendi & Bridal", "slug": "mehendi-bridal"},
+        {"id": 3, "name": "Tailoring & Fashion", "slug": "tailoring-fashion"},
+        {"id": 4, "name": "Food & Catering", "slug": "food-catering"},
+        {"id": 5, "name": "Education & Tutoring", "slug": "education-tutoring"},
+        {"id": 6, "name": "Yoga & Fitness", "slug": "yoga-fitness"},
+        {"id": 7, "name": "Home Services", "slug": "home-services"},
+        {"id": 8, "name": "Arts & Crafts", "slug": "arts-crafts"},
+        {"id": 9, "name": "Hospitality", "slug": "hospitality"},
+        {"id": 10, "name": "Others", "slug": "others"},
+    ]
+
+    db = SessionLocal()
+    try:
+        for cat in default_categories:
+            existing = db.query(Category).filter(
+                (Category.id == cat["id"]) | (Category.slug == cat["slug"])
+            ).first()
+
+            if not existing:
+                new_cat = Category(
+                    id=cat["id"],
+                    name=cat["name"],
+                    slug=cat["slug"],
+                    description=f"Services related to {cat['name']}",
+                )
+                db.add(new_cat)
+        db.commit()
+
+        try:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "SELECT setval("
+                        "pg_get_serial_sequence('categories', 'id'), "
+                        "COALESCE((SELECT MAX(id) FROM categories), 1)"
+                        ");"
+                    )
+                )
+        except Exception:
+            pass
+
+        print("Successfully seeded default categories.")
+    except Exception as e:
+        db.rollback()
+        print("Warning seeding default categories:", e)
+    finally:
+        db.close()
+
+
 def init_db_safely():
     try:
         with engine.begin() as conn:
@@ -94,6 +147,7 @@ def init_db_safely():
     try:
         Base.metadata.create_all(bind=engine)
         print("Successfully created/updated database tables.")
+        seed_default_categories_safely()
     except Exception as e:
         print("Warning creating database tables:", e)
 
@@ -562,13 +616,12 @@ async def upload_file(file: UploadFile = File(...)):
             detail="Unable to save uploaded file.",
         ) from error
 
+    import os
+    public_backend_url = os.getenv("BACKEND_PUBLIC_URL", "https://api.naribazar.in").rstrip("/")
     return {
         "message": "File uploaded successfully",
         "filename": unique_filename,
-        "url": (
-            "http://127.0.0.1:8000"
-            f"/static/uploads/{unique_filename}"
-        ),
+        "url": f"{public_backend_url}/static/uploads/{unique_filename}",
     }
 
 

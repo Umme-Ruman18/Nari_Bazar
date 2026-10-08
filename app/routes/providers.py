@@ -77,37 +77,8 @@ def register_provider(
             Provider.email == clean_email
         )
         .first()
-    )
-
-    if existing_email:
-        raise HTTPException(
-            status_code=400,
-            detail="Email already registered."
-        )
-
-    # -----------------------------------------------------
-    # CHECK DUPLICATE PHONE
-    # ONLY IF PHONE WAS PROVIDED
-    # -----------------------------------------------------
-
     if provider.phone:
-
         clean_phone = provider.phone.strip()
-
-        existing_phone = (
-            db.query(Provider)
-            .filter(
-                Provider.phone == clean_phone
-            )
-            .first()
-        )
-
-        if existing_phone:
-            raise HTTPException(
-                status_code=400,
-                detail="Phone number already registered."
-            )
-
     else:
         clean_phone = None
 
@@ -124,6 +95,58 @@ def register_provider(
         )
         if not cat_exists:
             valid_category_id = None
+
+    if existing_email:
+        existing_service_count = (
+            db.query(Service)
+            .filter(Service.provider_id == existing_email.id)
+            .count()
+        )
+        if existing_service_count == 0 and existing_email.status == "pending":
+            existing_email.full_name = provider.full_name.strip()
+            existing_email.phone = clean_phone
+            existing_email.city = provider.city.strip()
+            existing_email.pin_code = provider.pin_code
+            existing_email.category_id = valid_category_id
+            existing_email.bio = provider.bio
+            existing_email.service_description = provider.service_description
+            existing_email.id_type = provider.id_type
+            existing_email.id_document_url = provider.id_document_url
+            existing_email.profile_image = provider.profile_image
+
+            try:
+                db.commit()
+                db.refresh(existing_email)
+            except Exception as exc:
+                db.rollback()
+                raise HTTPException(status_code=400, detail=f"Unable to update provider account: {str(exc)}")
+
+            return {
+                "success": True,
+                "message": "Provider record updated successfully",
+                "provider_id": existing_email.id,
+                "provider": provider_to_dict(existing_email)
+            }
+
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered."
+        )
+
+    if clean_phone:
+        existing_phone = (
+            db.query(Provider)
+            .filter(
+                Provider.phone == clean_phone
+            )
+            .first()
+        )
+
+        if existing_phone:
+            raise HTTPException(
+                status_code=400,
+                detail="Phone number already registered."
+            )
 
     # -----------------------------------------------------
     # CREATE NEW PROVIDER
