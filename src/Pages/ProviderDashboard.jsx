@@ -9,7 +9,7 @@ import {
 } from 'react-icons/fa';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
-import ChatPanel from '../Components/Chat/ChatPanel';
+import ChatPanel from '../Components/chat/ChatPanel';
 import { showToast } from '../Components/Toast/toastBus';
 import nbWatermark from '../assets/nb-logo.jpeg';             // NariBazar logo background for Messages
 import nbHeroBanner from '../assets/nb-hero-banner.png';     // woman illustration + "Your Skills Create Opportunities"

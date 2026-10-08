@@ -32,7 +32,7 @@ import nbWatermark from "../assets/nb-logo.jpeg";
 import nbProfileFrame from "../assets/nb-profile-frame.png";
 import nbLeafSprig from "../assets/nb-leaf-sprig.png";
 import api from "../services/api";
-import ChatPanel from "../Components/Chat/ChatPanel";
+import ChatPanel from "../Components/chat/ChatPanel";
 import { showToast } from "../Components/Toast/toastBus";
 import "./UserDashboard.css";
 

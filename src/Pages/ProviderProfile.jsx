@@ -9,7 +9,7 @@ import {
   FaRegUser, FaPhoneAlt, FaPaperPlane,
   FaCheckCircle, FaAward, FaRegCalendarAlt, FaRupeeSign, FaRegCalendarCheck,
 } from "react-icons/fa";
-import ChatModal from "../Components/Chat/ChatModal";
+import ChatModal from "../Components/chat/ChatModal";
 
 
 // 🔴 REMOVED DATABASE_PERSISTED_PROVIDER_ROW (the hardcoded "Mehendi by Sana" /
