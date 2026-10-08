@@ -80,22 +80,22 @@ from app.routes.enquiry import router as enquiry_router
 
 
 # ---------------------------------------------------------
-# Create database tables
-# ---------------------------------------------------------
-#
-# IMPORTANT:
-# All models must be imported BEFORE create_all().
-#
-# This will create tables that do not already exist.
-# It will NOT delete or replace your existing tables/data.
-#
-# This is also what creates the new rag_documents table.
+# Create database tables & vector extension
 # ---------------------------------------------------------
 
-Base.metadata.create_all(bind=engine)
+def init_db_safely():
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
+            print("Successfully initialized pgvector extension.")
+    except Exception as e:
+        print("Warning: Could not create pgvector extension:", e)
 
-Booking.__table__.create(bind=engine, checkfirst=True)
-
+    try:
+        Base.metadata.create_all(bind=engine)
+        print("Successfully created/updated database tables.")
+    except Exception as e:
+        print("Warning creating database tables:", e)
 
 # ---------------------------------------------------------
 # Provider deletion columns
@@ -138,7 +138,6 @@ def ensure_provider_deletion_columns():
 
 # create_all() does not ALTER an existing table, so add the two columns once
 # for databases that were created before this feature existed.
-ensure_provider_deletion_columns()
 
 
 # ---------------------------------------------------------
@@ -170,7 +169,7 @@ def ensure_enquiry_service_column():
         )
 
 
-ensure_enquiry_service_column()
+
 
 
 # ---------------------------------------------------------
@@ -202,7 +201,7 @@ def ensure_service_subcategories_column():
         )
 
 
-ensure_service_subcategories_column()
+
 
 
 # ---------------------------------------------------------
@@ -238,7 +237,7 @@ def ensure_booking_group_column():
         )
 
 
-ensure_booking_group_column()
+
 
 
 # ---------------------------------------------------------
@@ -271,7 +270,7 @@ def ensure_booking_rejection_reason_column():
         )
 
 
-ensure_booking_rejection_reason_column()
+
 
 
 # ---------------------------------------------------------
@@ -316,7 +315,18 @@ def ensure_booking_reschedule_columns():
             )
 
 
-ensure_booking_reschedule_columns()
+init_db_safely()
+
+try:
+    ensure_provider_deletion_columns()
+    ensure_enquiry_service_column()
+    ensure_service_subcategories_column()
+    ensure_booking_group_column()
+    ensure_booking_rejection_reason_column()
+    ensure_booking_reschedule_columns()
+except Exception as err:
+    print("Warning running DB column migrations:", err)
+
 
 
 # ---------------------------------------------------------
