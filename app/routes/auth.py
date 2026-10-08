@@ -98,7 +98,7 @@ def build_otp_message(
 
     message[
         "Subject"
-    ] = "NaariBazar Email Verification OTP"
+    ] = "NariBazar Email Verification OTP"
 
     message[
         "From"
@@ -111,14 +111,14 @@ def build_otp_message(
 
     text_body = f"""Hello,
 
-Your NaariBazar verification OTP is: {otp}
+Your NariBazar verification OTP is: {otp}
 
 This OTP is valid for 5 minutes.
 
 Please do not share this OTP with anyone.
 
 Regards,
-NaariBazar Team
+NariBazar Team
 """
 
 
@@ -143,7 +143,7 @@ NaariBazar Team
         >
 
           <h2 style="color:#7E22CE;">
-            NaariBazar Email Verification
+            NariBazar Email Verification
           </h2>
 
           <p>
@@ -178,7 +178,7 @@ NaariBazar Team
           <p>
             Regards,
             <br>
-            <strong>NaariBazar Team</strong>
+            <strong>NariBazar Team</strong>
           </p>
 
         </div>

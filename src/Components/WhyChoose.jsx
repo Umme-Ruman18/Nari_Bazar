@@ -156,7 +156,7 @@ const cards = [
       "A space created to help women showcase their skills, services and businesses.",
     backTitle: "Your Skills Deserve To Be Seen",
     backText:
-      "Naari Bazar brings women entrepreneurs closer to customers looking for their services.",
+      "NariBazar brings women entrepreneurs closer to customers looking for their services.",
   },
 
   {
@@ -180,7 +180,7 @@ const cards = [
       "Turn service discovery into genuine connections between customers and providers.",
     backTitle: "More Than A Marketplace",
     backText:
-      "Naari Bazar creates opportunities for customers and women entrepreneurs to connect and grow together.",
+      "NariBazar creates opportunities for customers and women entrepreneurs to connect and grow together.",
   },
 ];
 

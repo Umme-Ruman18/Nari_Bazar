@@ -690,5 +690,5 @@ app.include_router(
 @app.get("/")
 def home():
     return {
-        "message": "NaariBazar Backend Running",
+        "message": "NariBazar Backend Running",
     }

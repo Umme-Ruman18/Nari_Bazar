@@ -47,7 +47,7 @@ def chatbot(request: ChatRequest):
 
     elif "hello" in message or "hi" in message:
         return {
-            "reply": "Hello! Welcome to NaariBazar. How can I help you today?"
+            "reply": "Hello! Welcome to NariBazar. How can I help you today?"
         }
 
     elif "thank you" in message or "thanks" in message:

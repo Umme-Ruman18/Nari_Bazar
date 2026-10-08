@@ -958,7 +958,7 @@ const ProviderProfile = () => {
       return;
     }
     const rawCleanPhoneString = provider.phone.replace(/[^0-9]/g, "");
-    const compiledUrlTextPayload = `Hello ${provider.full_name}, I am contacting you through NaariBazar regarding your services. My Name: ${enquiryFormData.customer_name}.`;
+    const compiledUrlTextPayload = `Hello ${provider.full_name}, I am contacting you through NariBazar regarding your services. My Name: ${enquiryFormData.customer_name}.`;
     window.open(
       `https://wa.me/${rawCleanPhoneString}?text=${encodeURIComponent(compiledUrlTextPayload)}`,
       "_blank"
@@ -972,9 +972,9 @@ const ProviderProfile = () => {
   const handleShareProfile = async () => {
     const shareUrl = window.location.href;
     const shareTitle = displayName
-      ? `${displayName} on NaariBazar`
-      : "NaariBazar";
-    const shareText = `Check out ${displayName || "this provider"} on NaariBazar!`;
+      ? `${displayName} on NariBazar`
+      : "NariBazar";
+    const shareText = `Check out ${displayName || "this provider"} on NariBazar!`;
 
     if (navigator.share) {
       try {
