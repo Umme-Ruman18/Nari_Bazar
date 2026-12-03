@@ -1,10 +1,13 @@
+
+import os
+import secrets
+import re
 from typing import Any, Optional
 from datetime import timedelta
-import re
 
+from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import bindparam, inspect, text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -19,10 +22,20 @@ from app.models.review import Review
 from app.models.service import Service
 from app.models.user import User
 from app.schemas.category_schema import CategorySchema
-from app.services.provider_deletion import permanently_delete_provider, utc_now_naive
+from app.services.provider_deletion import (
+    permanently_delete_provider,
+    utc_now_naive,
+)
 from app.services.rag_index_service import index_service
 
+load_dotenv()
+
 router = APIRouter()
+
+
+class AdminLoginRequest(BaseModel):
+    email: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
 
 
 class ProviderRejectRequest(BaseModel):
@@ -36,6 +49,43 @@ class AdminProviderUpdateRequest(BaseModel):
     city: str = Field(min_length=1, max_length=100)
     service_id: Optional[int] = None
     service_bio: Optional[str] = Field(default=None, max_length=5000)
+
+
+# ===============================
+# ADMIN LOGIN
+# POST /api/v1/admin/login
+# ===============================
+@router.post("/login")
+def admin_login(payload: AdminLoginRequest):
+    admin_email = os.getenv("ADMIN_EMAIL")
+    admin_password = os.getenv("ADMIN_PASSWORD")
+
+    if not admin_email or not admin_password:
+        raise HTTPException(
+            status_code=500,
+            detail="Admin credentials are not configured",
+        )
+
+    email_matches = secrets.compare_digest(
+        payload.email.strip().lower(),
+        admin_email.strip().lower(),
+    )
+
+    password_matches = secrets.compare_digest(
+        payload.password,
+        admin_password,
+    )
+
+    if not email_matches or not password_matches:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid admin email or password",
+        )
+
+    return {
+        "success": True,
+        "message": "Admin login successful",
+    }
 
 
 def _category_name_map(db: Session) -> dict[int, str]:
@@ -80,7 +130,10 @@ def _provider_details_payload(
         portfolio_images = (
             db.query(Portfolio)
             .filter(Portfolio.service_id == service.id)
-            .order_by(Portfolio.sort_order.asc(), Portfolio.id.asc())
+            .order_by(
+                Portfolio.sort_order.asc(),
+                Portfolio.id.asc(),
+            )
             .all()
         )
 
@@ -92,6 +145,8 @@ def _provider_details_payload(
                 "id": service.id,
                 "provider_id": service.provider_id,
                 "category_id": service.category_id,
+                "approval_status": service.approval_status,
+"rejection_reason": service.rejection_reason,
                 "category_name": category_names.get(
                     service.category_id,
                     "Uncategorized",
@@ -103,6 +158,7 @@ def _provider_details_payload(
                 "service_profile_image": service.service_profile_image,
                 "is_item_available": bool(service.is_item_available),
                 "service_mode": service.service_mode,
+                "certificates": service.certificates or [],
                 "created_at": service.created_at,
                 "updated_at": service.updated_at,
                 "offers": [
@@ -190,19 +246,25 @@ def get_all_providers(db: Session = Depends(get_db)):
 
 
 # ===============================
-# GET COMPLETE PROVIDER DETAILS
+# GET DELETED PROVIDERS
 # ===============================
 @router.get("/providers/deleted")
 def get_deleted_providers(db: Session = Depends(get_db)):
-    """Return only providers deleted by admin and still in the recovery window."""
+    """Return providers deleted by admin and still in the recovery window."""
     return (
         db.query(Provider)
         .filter(Provider.deletion_requested_at.isnot(None))
-        .order_by(Provider.deletion_requested_at.desc(), Provider.id.desc())
+        .order_by(
+            Provider.deletion_requested_at.desc(),
+            Provider.id.desc(),
+        )
         .all()
     )
 
 
+# ===============================
+# GET COMPLETE PROVIDER DETAILS
+# ===============================
 @router.get("/providers/{provider_id}/details")
 def get_complete_provider_details(
     provider_id: int,
@@ -215,10 +277,7 @@ def get_complete_provider_details(
     )
 
     if not provider:
-        raise HTTPException(
-            status_code=404,
-            detail="Provider not found",
-        )
+        raise HTTPException(status_code=404, detail="Provider not found")
 
     return _provider_details_payload(provider, db)
 
@@ -238,17 +297,13 @@ def get_provider_details(
     )
 
     if not provider:
-        raise HTTPException(
-            status_code=404,
-            detail="Provider not found",
-        )
+        raise HTTPException(status_code=404, detail="Provider not found")
 
     return provider
 
 
 # ===============================
 # UPDATE PROVIDER AS ADMIN
-# Only this admin route can change the provider login phone number.
 # ===============================
 @router.put("/providers/{provider_id}")
 def update_provider_as_admin(
@@ -263,20 +318,14 @@ def update_provider_as_admin(
     )
 
     if not provider:
-        raise HTTPException(
-            status_code=404,
-            detail="Provider not found",
-        )
+        raise HTTPException(status_code=404, detail="Provider not found")
 
     clean_name = payload.full_name.strip()
     clean_phone = re.sub(r"\s+", "", payload.phone.strip())
     clean_city = payload.city.strip()
 
     if not clean_name:
-        raise HTTPException(
-            status_code=400,
-            detail="Provider name is required",
-        )
+        raise HTTPException(status_code=400, detail="Provider name is required")
 
     if not re.fullmatch(r"[0-9]{10,15}", clean_phone):
         raise HTTPException(
@@ -285,10 +334,7 @@ def update_provider_as_admin(
         )
 
     if not clean_city:
-        raise HTTPException(
-            status_code=400,
-            detail="City is required",
-        )
+        raise HTTPException(status_code=400, detail="City is required")
 
     duplicate_phone = (
         db.query(Provider)
@@ -313,17 +359,12 @@ def update_provider_as_admin(
         )
 
         if not category:
-            raise HTTPException(
-                status_code=404,
-                detail="Category not found",
-            )
+            raise HTTPException(status_code=404, detail="Category not found")
 
     provider.full_name = clean_name
     provider.phone = clean_phone
     provider.city = clean_city
     provider.category_id = payload.category_id
-
-    selected_service = None
 
     if payload.service_id is not None:
         selected_service = (
@@ -355,7 +396,6 @@ def update_provider_as_admin(
         if selected_service:
             selected_service.service_bio = clean_service_bio or None
 
-    # Keep the primary service category aligned with the registration category.
     if selected_service and payload.category_id is not None:
         selected_service.category_id = payload.category_id
 
@@ -393,10 +433,7 @@ def approve_provider(
     )
 
     if not provider:
-        raise HTTPException(
-            status_code=404,
-            detail="Provider not found",
-        )
+        raise HTTPException(status_code=404, detail="Provider not found")
 
     provider.status = "approved"
     provider.rejection_reason = None
@@ -408,11 +445,67 @@ def approve_provider(
         "message": "Provider approved successfully",
         "provider": provider,
     }
+@router.put("/providers/{provider_id}/services/{service_id}/approve")
+def approve_service(
+    provider_id: int,
+    service_id: int,
+    db: Session = Depends(get_db),
+):
+    service = db.query(Service).filter(
+        Service.id == service_id,
+        Service.provider_id == provider_id
+    ).first()
 
+    if not service:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    service.approval_status = "approved"
+    service.rejection_reason = None
+
+    db.commit()
+    db.refresh(service)
+
+    return {
+        "message": "Service approved successfully",
+        "service_id": service.id,
+        "approval_status": service.approval_status
+    }
+
+
+@router.put("/providers/{provider_id}/services/{service_id}/reject")
+def reject_service(
+    provider_id: int,
+    service_id: int,
+    payload: ProviderRejectRequest,
+    db: Session = Depends(get_db),
+):
+    service = db.query(Service).filter(
+        Service.id == service_id,
+        Service.provider_id == provider_id
+    ).first()
+
+    if not service:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    reason = payload.reason.strip()
+
+    if not reason:
+        raise HTTPException(status_code=400, detail="Rejection reason is required")
+
+    service.approval_status = "rejected"
+    service.rejection_reason = reason
+
+    db.commit()
+    db.refresh(service)
+
+    return {
+        "message": "Service rejected successfully",
+        "service_id": service.id,
+        "approval_status": service.approval_status
+    }
 
 # ===============================
 # REJECT PROVIDER
-# Pending or approved providers may be rejected.
 # ===============================
 @router.put("/providers/{provider_id}/reject")
 def reject_provider(
@@ -427,18 +520,12 @@ def reject_provider(
     )
 
     if not provider:
-        raise HTTPException(
-            status_code=404,
-            detail="Provider not found",
-        )
+        raise HTTPException(status_code=404, detail="Provider not found")
 
     reason = payload.reason.strip()
 
     if not reason:
-        raise HTTPException(
-            status_code=400,
-            detail="Rejection reason is required",
-        )
+        raise HTTPException(status_code=400, detail="Rejection reason is required")
 
     provider.status = "rejected"
     provider.rejection_reason = reason
@@ -460,8 +547,7 @@ def delete_provider_and_related_data(
     provider_id: int,
     db: Session = Depends(get_db),
 ):
-    """Hide a provider immediately and keep the account recoverable for 15 days."""
-
+    """Hide provider immediately and retain recovery for 15 days."""
     provider = db.query(Provider).filter(Provider.id == provider_id).first()
 
     if not provider:
@@ -481,14 +567,14 @@ def delete_provider_and_related_data(
     provider.deletion_source = "admin"
     provider.permanent_delete_at = requested_at + timedelta(days=15)
 
-    # RAG/vector search is optional. Do not query rag_documents here because
-    # the PostgreSQL vector extension may not be installed. Public listings
-    # are already hidden by deletion_requested_at.
     db.commit()
     db.refresh(provider)
 
     return {
-        "message": "Provider account deleted by admin and scheduled for permanent deletion in 15 days.",
+        "message": (
+            "Provider account deleted by admin and scheduled "
+            "for permanent deletion in 15 days."
+        ),
         "provider_id": provider.id,
         "deletion_requested_at": provider.deletion_requested_at,
         "permanent_delete_at": provider.permanent_delete_at,
@@ -511,18 +597,30 @@ def restore_provider(
         raise HTTPException(status_code=404, detail="Provider not found")
 
     if provider.deletion_requested_at is None:
-        return {"message": "Provider account is already active.", "provider": provider, "is_deleted": False}
+        return {
+            "message": "Provider account is already active.",
+            "provider": provider,
+            "is_deleted": False,
+        }
 
-    if provider.permanent_delete_at is not None and utc_now_naive() >= provider.permanent_delete_at:
-        raise HTTPException(status_code=410, detail="The recovery period has expired. This account can no longer be restored.")
+    if (
+        provider.permanent_delete_at is not None
+        and utc_now_naive() >= provider.permanent_delete_at
+    ):
+        raise HTTPException(
+            status_code=410,
+            detail="The recovery period has expired. This account can no longer be restored.",
+        )
 
     provider.deletion_requested_at = None
     provider.permanent_delete_at = None
     provider.deletion_source = None
+
     db.commit()
     db.refresh(provider)
 
     services = db.query(Service).filter(Service.provider_id == provider.id).all()
+
     for service in services:
         try:
             index_service(db=db, service=service)
@@ -554,7 +652,10 @@ def permanently_delete_provider_from_admin(
         permanently_delete_provider(db, provider)
     except Exception as error:
         print("Permanent provider deletion error:", repr(error))
-        raise HTTPException(status_code=500, detail="Unable to permanently delete provider and related records.") from error
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to permanently delete provider and related records.",
+        ) from error
 
     return {
         "message": "Provider account and all related records were permanently deleted.",
@@ -625,10 +726,7 @@ def add_category(
     )
 
     if existing:
-        raise HTTPException(
-            status_code=400,
-            detail="Category already exists",
-        )
+        raise HTTPException(status_code=400, detail="Category already exists")
 
     new_category = Category(
         name=category.name,
@@ -664,10 +762,7 @@ def update_category(
     )
 
     if not existing:
-        raise HTTPException(
-            status_code=404,
-            detail="Category not found",
-        )
+        raise HTTPException(status_code=404, detail="Category not found")
 
     duplicate_slug = (
         db.query(Category)
@@ -698,6 +793,7 @@ def update_category(
         "category": existing,
     }
 
+
 # ===============================
 # DELETE CATEGORY
 # ===============================
@@ -713,16 +809,9 @@ def delete_category(
     )
 
     if not category:
-        raise HTTPException(
-            status_code=404,
-            detail="Category not found",
-        )
+        raise HTTPException(status_code=404, detail="Category not found")
 
     try:
-        # Keep existing providers/services safe.
-        # If this category is currently assigned anywhere,
-        # remove only the category reference instead of deleting
-        # provider/service records.
         db.query(Provider).filter(
             Provider.category_id == category_id
         ).update(
@@ -748,11 +837,7 @@ def delete_category(
 
     except Exception as error:
         db.rollback()
-
-        print(
-            "Category deletion error:",
-            str(error),
-        )
+        print("Category deletion error:", str(error))
 
         raise HTTPException(
             status_code=500,

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 
 
@@ -14,6 +14,9 @@ class ProviderRegisterSchema(BaseModel):
 
     # Email is mandatory for provider registration.
     email: EmailStr
+
+    # Password for email/password login (minimum 8 characters).
+    password: str = Field(min_length=8)
 
     city: str
     pin_code: str

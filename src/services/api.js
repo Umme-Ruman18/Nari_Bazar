@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "https://api.naribazar.in/api/v1",
+  baseURL: "http://127.0.0.1:8000/api/v1",
   headers: {
     "Content-Type": "application/json",
   },
@@ -14,14 +14,12 @@ api.interceptors.request.use(
       localStorage.getItem("token");
 
     if (token) {
-      config.headers.Authorization =
-        `Bearer ${token}`;
+      config.headers.Authorization = `Bearer ${token}`;
     }
 
     return config;
   },
-  (error) =>
-    Promise.reject(error)
+  (error) => Promise.reject(error)
 );
 
 export default api;

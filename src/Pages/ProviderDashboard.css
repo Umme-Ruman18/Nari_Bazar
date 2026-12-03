@@ -227,7 +227,7 @@ body {
 
 .nb-focus-mode .is-focused {
   position: fixed !important;
-  z-index: 30;
+    z-index: 99998 !important;
   top: 50%;
   left: 50%;
   width: min(90vw, 1020px);
@@ -419,6 +419,27 @@ body {
   display: block !important;
 }
 
+/* Initials shown when the provider has no profile photo */
+.nb-hero-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  height: 100%;
+
+  color: #ffffff;
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-align: center;
+
+  text-shadow: 0 2px 6px rgba(60, 10, 100, 0.35);
+  user-select: none;
+}
+
 /* =========================================================
    HERO WOMAN IMAGE — LEFT SHIFT + SOFT BLEND
 ========================================================= */
@@ -468,13 +489,6 @@ body {
       rgba(0, 0, 0, 0.40) 86%,
       rgba(0, 0, 0, 0.15) 94%,
       transparent 100%);
-}
-
-/* Keep text and profile frame above the image */
-.nb-hero-avatar-frame,
-.provider-welcome-copy {
-  position: relative;
-  z-index: 2;
 }
 
 /* Keep text and profile frame above the image */
@@ -1609,16 +1623,8 @@ body {
   font-size: 9.5px;
 }
 
-.provider-booking-reschedule-note {
-  margin-top: 4px;
-  padding: 7px;
-  border-radius: 9px;
-}
-
 .provider-booking-reschedule-actions {
-  display: flex;
   flex-wrap: wrap;
-  gap: 5px;
   margin-top: 6px;
 }
 
@@ -1995,57 +2001,8 @@ body {
   background: rgba(255, 255, 255, .92);
 }
 
-.calendar-month-traversal-control-panel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 11px;
-}
-
-.btn-calendar-nav-arrow {
-  width: 29px;
-  height: 29px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--nb-border-strong);
-  border-radius: 9px;
-  background: #fff;
-  color: var(--nb-purple);
-  font-size: 11px;
-  cursor: pointer;
-  transition: .2s ease;
-}
-
-.btn-calendar-nav-arrow:hover {
-  background: var(--nb-purple-soft);
-}
-
 .calendar-active-month-heading-label {
-  font-family: var(--font-heading);
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--nb-ink);
   white-space: nowrap;
-}
-
-.calendar-weekdays-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  margin-bottom: 6px;
-}
-
-.weekday-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--nb-muted);
-}
-
-.calendar-days-matrix-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
 }
 
 .calendar-day {
@@ -2060,85 +2017,6 @@ body {
 
 .empty-cell {
   background: transparent;
-}
-
-.day-past-completed {
-  background: #F2EDF5;
-  color: #B6ABBE;
-  cursor: not-allowed;
-}
-
-.day-available-green {
-  background: var(--nb-success-soft);
-  color: #0B7454;
-  cursor: pointer;
-}
-
-.day-partial-orange {
-  background: var(--nb-warning-soft);
-  color: #9A5B09;
-  cursor: pointer;
-}
-
-.day-busy-red {
-  background: var(--nb-danger-soft);
-  color: #A32C55;
-  cursor: pointer;
-}
-
-.day-available-green:hover,
-.day-partial-orange:hover,
-.day-busy-red:hover {
-  transform: translateY(-1px);
-}
-
-.day-is-today {
-  background: linear-gradient(135deg, var(--nb-purple), var(--nb-pink));
-  color: #fff;
-}
-
-.day-selected-active {
-  outline: 2px solid var(--nb-purple);
-  outline-offset: 1px;
-}
-
-.calendar-legends-wrapper-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 11px;
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10.5px;
-  color: var(--nb-muted);
-  white-space: nowrap;
-}
-
-.legend-box {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.label-completed {
-  background: #E2D9E8;
-}
-
-.label-avail-green {
-  background: var(--nb-success);
-}
-
-.label-partial-orange {
-  background: #F59E0B;
-}
-
-.label-busy-red {
-  background: var(--nb-danger);
 }
 
 .nb-availability-side {
@@ -2235,19 +2113,10 @@ body {
    MESSAGES — LEFT CHAT LIST + RIGHT LOGO AREA
    ========================================================= */
 
-.nb-chat-stage {
-  position: relative !important;
-  overflow: hidden !important;
-  isolation: isolate !important;
-  min-height: 0 !important;
-  background: #fff8fc !important;
-}
-
 
 /* Chat content */
 .nb-chat-stage .nb-chat-content-layer {
   position: relative !important;
-  z-index: 2 !important;
 
   width: 100% !important;
 
@@ -2259,7 +2128,6 @@ body {
    left = conversation list
    right = chat/logo area */
 .nb-chat-stage .nb-chat-panel {
-  min-height: 470px !important;
   background: transparent !important;
 }
 
@@ -2268,31 +2136,18 @@ body {
    ========================================================= */
 
 .nb-chat-stage .nb-chat-watermark {
-  position: absolute !important;
 
   /* move logo into RIGHT chat area */
-  left: 70% !important;
-  top: 50% !important;
 
-  transform: translate(-50%, -50%) !important;
 
-  width: 48% !important;
-  height: 78% !important;
 
-  max-width: none !important;
-  max-height: none !important;
 
-  object-fit: contain !important;
-  object-position: center !important;
 
-  opacity: 0.30 !important;
 
   display: block !important;
   visibility: visible !important;
 
-  z-index: 1 !important;
 
-  pointer-events: none !important;
 }
 
 
@@ -2329,17 +2184,6 @@ body {
 
 @media (max-width: 768px) {
 
-  .nb-chat-stage {
-    min-height: 430px !important;
-  }
-
-  .nb-chat-stage .nb-chat-watermark {
-    left: 65% !important;
-    width: 55% !important;
-    height: 65% !important;
-    opacity: 0.25 !important;
-  }
-
 }
 
 /* =========================================================================
@@ -2348,16 +2192,9 @@ body {
 
 @media (max-width: 768px) {
 
-  .nb-chat-stage {
-    min-height: 430px !important;
-  }
-
   .nb-chat-stage .nb-chat-watermark {
     left: 38% !important;
-    width: 62% !important;
-    height: 100% !important;
 
-    opacity: 0.25 !important;
   }
 
   .nb-chat-stage .nb-chat-content-layer {
@@ -2757,9 +2594,6 @@ body {
    MODALS
    ================================================================================= */
 .modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2824,7 +2658,14 @@ body {
 
 .modal-container.multi-offer-modal {
   width: 640px;
-  max-height: 72vh;
+  /* Service form: taller so it fits comfortably, always inside the viewport */
+  max-height: min(88vh, 820px);
+}
+
+/* Form body scrolls inside the popup; keep its content from being cut off */
+.modal-container.multi-offer-modal .modal-scrollable-content-body {
+  min-height: 0;
+  overscroll-behavior: contain;
 }
 
 .modal-container.service-more-modal {
@@ -2841,6 +2682,43 @@ body {
 
 .modal-container.booking-details-modal {
   width: 560px;
+}
+
+.modal-container.hourly-availability-modal h3 {
+  position: relative;
+}
+
+.hourly-modal-date-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 2px dashed transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .2s ease, color .2s ease;
+}
+
+.hourly-modal-date-btn svg {
+  flex: 0 0 auto;
+  color: var(--nb-purple);
+  font-size: 16px;
+}
+
+.hourly-modal-date-btn:hover,
+.hourly-modal-date-btn:focus-visible {
+  border-bottom-color: var(--nb-purple);
+  outline: none;
+}
+
+/* Full calendar shown inside the slot-editor popup when the date heading is clicked. */
+.hourly-calendar-inline .calendar-day.empty-cell {
+  cursor: default;
 }
 
 .modal-logout-size-restriction {
@@ -3742,10 +3620,7 @@ body {
    FINAL MESSAGES LOGO OVERRIDE
    ========================================================================= */
 .nb-chat-stage {
-  position: relative !important;
-  overflow: hidden !important;
   isolation: isolate !important;
-  background: #fff8fc !important;
 }
 
 .nb-chat-stage .nb-chat-watermark {
@@ -3845,14 +3720,6 @@ body {
    ========================================================= */
 
 @media (max-width: 768px) {
-  .nb-chat-stage>.nb-chat-watermark {
-    left: 50% !important;
-    top: 50% !important;
-    transform: translate(-50%, -50%) !important;
-    width: 75% !important;
-    height: 65% !important;
-    object-position: center !important;
-  }
 }
 
 
@@ -3863,23 +3730,45 @@ body {
 @media (max-width: 768px) {
 
   .nb-chat-stage {
-    min-height: 430px !important;
+    position: relative !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 480px !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
   }
 
-  /* MOBILE ONLY — center the NariBazar background */
-  .nb-chat-stage>.nb-chat-watermark {
+  /* Full NariBazar logo visibility */
+  .nb-chat-stage > .nb-chat-watermark {
+    position: absolute !important;
+
     left: 50% !important;
     top: 50% !important;
-    width: 90% !important;
-    height: 70% !important;
 
     transform: translate(-50%, -50%) !important;
 
-    object-fit: cover !important;
-    object-position: top center !important;
+    width: 88% !important;
+    max-width: 340px !important;
+    height: auto !important;
+    max-height: 85% !important;
+
+    object-fit: contain !important;
+    object-position: center center !important;
 
     opacity: 0.20 !important;
+
+    z-index: 0 !important;
+    pointer-events: none !important;
   }
+
+  .nb-chat-stage > .nb-chat-content-layer {
+    position: relative !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    z-index: 1 !important;
+    background: transparent !important;
+  }
+
 }
 
 /* ============================================================================
@@ -4000,9 +3889,7 @@ body:has(.nb-focus-mode) .header {
 
   display: block !important;
   background: #ffffff !important;
-  border: 1px solid rgba(168, 85, 247, 0.16) !important;
   border-radius: 18px !important;
-  box-shadow: 0 20px 60px rgba(44, 16, 73, 0.28) !important;
 }
 
 .nb-focus-mode .nb-settings-footer-area.is-focused .settings-footer-actions {
@@ -4142,17 +4029,9 @@ body:has(.nb-focus-mode) .header {
 
 @media screen and (max-width: 480px) {
 
-  .dashboard-wrapper {
-    width: calc(100% - 24px);
-  }
-
 }
 
 @media screen and (max-width: 360px) {
-
-  .dashboard-wrapper {
-    width: calc(100% - 18px);
-  }
 
 }
 
@@ -4202,22 +4081,6 @@ body:has(.nb-focus-mode) .header {
   padding-bottom: 12px !important;
 }
 
-/* ONLY: make chat messages scroll */
-.nb-chat-stage .nb-chat-panel-thread-col {
-  min-height: 0 !important;
-  overflow: hidden !important;
-}
-
-.nb-chat-stage .nb-chat-thread {
-  min-height: 0 !important;
-  height: 100% !important;
-  overflow: hidden !important;
-}
-
-.nb-chat-stage .nb-chat-messages-scroll {
-  min-height: 0 !important;
-  overflow-y: auto !important;
-}
 /* ============================================================================
    REQUESTED TARGETED FIXES
    ============================================================================ */
@@ -4384,11 +4247,11 @@ body:has(.nb-focus-mode) .header {
 }
 
 .dashboard-subcategory-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  z-index: 80;
+  /* In-flow (not absolutely positioned) so the list is never clipped by the
+     popup's scrolling body and never spills past the popup edge. */
+  position: relative;
+  margin-top: 6px;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -4509,6 +4372,121 @@ body:has(.nb-focus-mode) .header {
   color: #a91d80;
 }
 
+.dashboard-subcategory-option.keyboard-active {
+  background: #faf0fb;
+  color: var(--nb-purple-deep);
+}
+
+.dashboard-subcategory-add-option {
+  margin-top: 2px;
+  border-top: 1px dashed #e4d6ec;
+  border-radius: 0 0 8px 8px;
+  color: var(--nb-pink);
+  font-weight: 700;
+}
+
+.dashboard-subcategory-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.dashboard-subcategory-add-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--nb-pink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--nb-ink);
+  font-family: var(--font-body);
+  font-size: 13px;
+  outline: none;
+}
+
+.dashboard-subcategory-add-input:focus {
+  border-color: var(--nb-purple);
+  box-shadow: 0 0 0 3px rgba(123, 92, 255, .12);
+}
+
+.dashboard-subcategory-add-cancel,
+.dashboard-subcategory-add-confirm {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+
+.dashboard-subcategory-add-cancel {
+  border: 1px solid var(--nb-pink);
+  background: #fff;
+  color: var(--nb-pink);
+}
+
+.dashboard-subcategory-add-cancel:hover {
+  background: #fff0f6;
+}
+
+.dashboard-subcategory-add-confirm {
+  border: 0;
+  background: linear-gradient(135deg, #7b5cff, #e8579c);
+  color: #fff;
+}
+
+.dashboard-subcategory-add-confirm:hover {
+  background: linear-gradient(135deg, #6a4ae8, #d6438a);
+}
+
+.modal-input-block-container.modal-field-full {
+  grid-column: 1 / -1;
+}
+
+/* Subcategories: dropdown on the left, "Selected" box on its right */
+.dashboard-subcategory-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+}
+
+.dashboard-subcategory-main,
+.dashboard-subcategory-side {
+  min-width: 0;
+}
+
+.dashboard-subcategory-layout .dashboard-selected-subcategories {
+  margin-top: 0;
+  min-height: 45px;
+}
+
+.dashboard-selected-subcategories.is-empty {
+  background: #fff;
+  border-style: dashed;
+}
+
+.dashboard-selected-empty {
+  margin: 0;
+  color: var(--nb-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+@media (max-width: 600px) {
+  .dashboard-subcategory-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-subcategory-layout .dashboard-selected-subcategories {
+    margin-top: 2px;
+  }
+}
+
 .dashboard-subcategory-help {
   display: block;
   margin-top: 6px;
@@ -4518,34 +4496,6 @@ body:has(.nb-focus-mode) .header {
 }
 
 /* Edit Personal Details — keep the actions away from the modal's bottom edge. */
-.modal-container:has(.profile-edit-actions) {
-  padding-bottom: 14px;
-}
-
-.modal-container:has(.profile-edit-actions) .modal-form-element {
-  padding-bottom: 2px;
-}
-
-.profile-edit-actions {
-  width: 100%;
-  display: flex !important;
-  align-items: center;
-  justify-content: flex-end !important;
-  gap: 10px;
-  margin-top: 6px;
-  padding: 14px 2px 12px !important;
-  border-top: 1px solid var(--nb-border) !important;
-  box-sizing: border-box;
-}
-
-.profile-edit-actions .btn-small-cancel,
-.profile-edit-actions .btn-primary {
-  min-width: 112px;
-  min-height: 38px;
-  margin: 0;
-  box-sizing: border-box;
-}
-
 @media (max-width: 600px) {
   .dashboard-subcategory-menu {
     max-height: 210px;
@@ -4556,16 +4506,6 @@ body:has(.nb-focus-mode) .header {
     font-size: 12px;
   }
 
-  .profile-edit-actions {
-    justify-content: stretch !important;
-    padding: 13px 0 11px !important;
-  }
-
-  .profile-edit-actions .btn-small-cancel,
-  .profile-edit-actions .btn-primary {
-    flex: 1 1 0;
-    min-width: 0;
-  }
 }
 /* =========================================================
    EDIT PERSONAL DETAILS MODAL
@@ -4862,27 +4802,11 @@ body:has(.nb-focus-mode) .header {
   flex: 0 0 auto !important;
 }
 
-/* 3. Left conversation list scrolls on its own */
-.nb-chat-stage .nb-chat-panel > *:first-child {
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
 /* 4. Message text visibility: logo goes BEHIND the messages
       (it was sitting on top at z-index:100 and washing the text out) */
-.nb-chat-stage > .nb-chat-watermark {
-  z-index: 0 !important;
-  opacity: 0.16 !important;
-}
-
 .nb-chat-stage > .nb-chat-content-layer {
   position: relative !important;
   z-index: 1 !important;
-}
-
-.nb-focus-mode .is-focused .nb-chat-stage > .nb-chat-watermark {
-  z-index: 0 !important;
-  opacity: 0.16 !important;
 }
 
 /* give received/sent message bubbles a readable surface over the logo */
@@ -4943,4 +4867,879 @@ body:has(.nb-focus-mode) .header {
 .nb-chat-stage .nb-chat-panel > *:first-child::-webkit-scrollbar-thumb {
   background: #DFCDEB;
   border-radius: 99px;
-} 
+}
+
+/* =========================================================
+   Service form: optional certifications (mirrors registration)
+========================================================= */
+
+.svc-cert-section {
+  margin: 6px 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--nb-border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .7);
+}
+
+.svc-cert-heading {
+  margin-bottom: 12px;
+}
+
+.svc-cert-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 5px;
+  color: var(--nb-ink);
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.svc-cert-optional-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 9px;
+  border: 1px solid rgba(226, 60, 147, .35);
+  border-radius: 999px;
+  background: var(--nb-pink-soft);
+  color: var(--nb-pink);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.svc-cert-helper {
+  margin: 0;
+  color: var(--nb-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.svc-cert-upload-btn {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 1px dashed var(--nb-purple);
+  border-radius: 14px;
+  background: var(--nb-purple-soft);
+  cursor: pointer;
+  transition: background .2s ease, transform .2s ease;
+}
+
+.svc-cert-upload-btn:hover {
+  background: #EDE0FB;
+  transform: translateY(-1px);
+}
+
+.svc-cert-upload-btn.is-disabled {
+  opacity: .6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.svc-cert-upload-icon {
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 18px;
+}
+
+.svc-cert-upload-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+
+.svc-cert-upload-text strong {
+  color: var(--nb-purple);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.svc-cert-upload-text small {
+  color: var(--nb-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.svc-cert-upload-btn input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0 !important;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.svc-cert-upload-btn input:disabled {
+  cursor: not-allowed;
+}
+
+.svc-cert-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.svc-cert-file-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--nb-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.svc-cert-file-icon {
+  display: grid;
+  flex: 0 0 24px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--nb-success-soft);
+  color: var(--nb-success);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.svc-cert-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--nb-ink-2);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.svc-cert-remove-btn {
+  display: grid;
+  flex: 0 0 27px;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--nb-danger-soft);
+  color: var(--nb-danger);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.svc-cert-remove-btn:hover {
+  background: var(--nb-danger);
+  color: #fff;
+}
+
+/* =========================================================
+   Service form availability toggle
+========================================================= */
+
+.nb-service-form-availability {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 14px 0;
+  padding: 13px 16px;
+  border: 1px solid var(--nb-border);
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(255, 242, 249, .9), rgba(246, 238, 254, .9));
+}
+
+.nb-service-form-availability.state-paused {
+  background: rgba(253, 238, 243, .9);
+  border-color: rgba(214, 51, 108, .22);
+}
+
+/* =========================================================
+   ACCOUNT DELETED BY ADMIN — NOTICE POPUP
+   Shown instead of the dashboard during the 15-day recovery window.
+========================================================= */
+.modal-container.admin-deleted-modal {
+  align-items: center;
+  width: 600px;
+  max-width: 92vw;
+  max-height: 92vh;
+  padding: 26px 28px 24px;
+  overflow-y: auto;
+  gap: 14px;
+}
+
+.admin-deleted-icon {
+  flex: 0 0 auto;
+  color: #D6336C;
+  font-size: 52px;
+}
+
+.modal-container.admin-deleted-modal .admin-deleted-title {
+  padding-right: 0;
+  font-size: 22px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.admin-deleted-message {
+  margin: 0;
+  color: var(--nb-ink-2);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.admin-deleted-message strong {
+  color: var(--nb-purple-deep);
+}
+
+.admin-deleted-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 18px;
+  border: 1px solid #E3CFF0;
+  border-radius: 14px;
+  background: #F4E9FB;
+  text-align: left;
+}
+
+.admin-deleted-contact-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--nb-ink-2);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.admin-deleted-contact-row svg {
+  flex: 0 0 auto;
+  width: 16px;
+  margin-top: 3px;
+  color: var(--nb-purple);
+}
+
+.admin-deleted-contact-row a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.admin-deleted-contact-row a:hover {
+  color: var(--nb-purple-deep);
+  text-decoration: underline;
+}
+
+.admin-deleted-actions {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.admin-deleted-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 130px;
+}
+
+@media (max-width: 600px) {
+  .modal-container.admin-deleted-modal {
+    padding: 22px 16px 20px;
+  }
+
+  .modal-container.admin-deleted-modal .admin-deleted-title {
+    font-size: 19px;
+  }
+}
+
+
+/* =========================================================
+   CALENDAR — POLISHED (dashboard + slot-editor popup)
+   Keep at the very end of the file.
+========================================================= */
+
+/* ---------- month header ---------- */
+.calendar-month-traversal-control-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.calendar-active-month-heading-label {
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--nb-ink);
+  letter-spacing: .01em;
+}
+
+.btn-calendar-nav-arrow {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--nb-border-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--nb-purple);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.btn-calendar-nav-arrow:hover {
+  background: var(--nb-purple-soft);
+  border-color: var(--nb-purple);
+  transform: translateY(-1px);
+}
+
+.btn-calendar-nav-arrow:focus-visible {
+  outline: 2px solid var(--nb-purple);
+  outline-offset: 2px;
+}
+
+/* ---------- weekday row ---------- */
+.calendar-weekdays-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.weekday-label {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--nb-muted);
+}
+
+/* ---------- day grid ---------- */
+.calendar-days-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.calendar-day,
+.hourly-calendar-inline .calendar-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 42px;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+  transition: transform .15s ease, box-shadow .15s ease,
+              background .15s ease, border-color .15s ease;
+}
+
+.calendar-day.empty-cell,
+.hourly-calendar-inline .calendar-day.empty-cell {
+  background: transparent;
+  border-color: transparent;
+  pointer-events: none;
+  cursor: default;
+}
+
+/* ---------- status colours (each has a border so it never washes out) ---------- */
+.day-past-completed {
+  background: #F4F0F7;
+  border-color: #ECE5F1;
+  color: #B9AEC3;
+  cursor: not-allowed;
+}
+
+.day-available-green {
+  background: var(--nb-success-soft);
+  border-color: #BDEBD7;
+  color: #0B7454;
+  cursor: pointer;
+}
+
+.day-partial-orange {
+  background: #FFF1D6;
+  border-color: #F5D28A;
+  color: #8A5200;
+  cursor: pointer;
+}
+
+.day-busy-red {
+  background: var(--nb-danger-soft);
+  border-color: #F4C2D3;
+  color: #A32C55;
+  cursor: pointer;
+}
+
+.day-available-green:hover,
+.day-partial-orange:hover,
+.day-busy-red:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(92, 42, 130, .14);
+}
+
+.day-available-green:hover { border-color: var(--nb-success); }
+.day-partial-orange:hover  { border-color: #E9A93B; }
+.day-busy-red:hover        { border-color: var(--nb-danger); }
+
+/* ---------- today ---------- */
+.day-is-today {
+  background: linear-gradient(135deg, var(--nb-purple), var(--nb-pink));
+  border-color: transparent;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(109, 40, 168, .28);
+}
+
+.day-is-today:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 18px rgba(109, 40, 168, .34);
+}
+
+/* ---------- selected date (works on top of any status, incl. today) ---------- */
+.day-selected-active {
+  outline: 2px solid var(--nb-purple);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.day-is-today.day-selected-active {
+  outline-color: var(--nb-pink);
+}
+
+.calendar-day:focus-visible {
+  outline: 2px solid var(--nb-purple);
+  outline-offset: 2px;
+}
+
+/* ---------- legend ---------- */
+.calendar-legends-wrapper-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nb-border);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--nb-ink-2);
+  white-space: nowrap;
+}
+
+.legend-box {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.label-completed      { background: #D9CFE3; }
+.label-avail-green    { background: var(--nb-success); }
+.label-partial-orange { background: #F59E0B; }
+.label-busy-red       { background: var(--nb-danger); }
+
+/* ---------- inside the slot-editor popup ---------- */
+.hourly-calendar-inline .calendar-days-matrix-grid,
+.hourly-calendar-inline .calendar-weekdays-grid {
+  gap: 6px;
+}
+
+/* ---------- dashboard card calendar keeps compact squares ---------- */
+.nb-calendar-panel .calendar-day {
+  height: auto;
+  aspect-ratio: 1 / 1;
+  font-size: 12.5px;
+}
+
+/* ---------- mobile ---------- */
+@media (max-width: 600px) {
+  .calendar-days-matrix-grid,
+  .calendar-weekdays-grid {
+    gap: 4px;
+  }
+
+  .calendar-day,
+  .hourly-calendar-inline .calendar-day {
+    height: 36px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+
+  .weekday-label {
+    font-size: 10px;
+    letter-spacing: .03em;
+  }
+
+  .legend-item {
+    font-size: 11px;
+  }
+}
+
+
+/* =========================================================================
+   CALENDAR POPUP (slot editor → click the date heading)
+   FIX: no inner scrolling + clean, even alignment.
+   Everything here is scoped with :has(.hourly-calendar-inline), so it ONLY
+   applies while the calendar view is open. The hourly slot list view, the
+   dashboard calendar and all other modals are untouched.
+   Keep at the very end of the file.
+   ========================================================================= */
+
+/* 1. Popup: sized to its content, so nothing needs to scroll */
+.modal-container.hourly-availability-modal:has(.hourly-calendar-inline) {
+  width: 520px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  padding: 24px 24px 20px;
+  gap: 10px;
+  overflow: visible;
+}
+
+/* 2. Body: no scrollbar, no reserved scrollbar gutter, so the calendar
+      uses the full width and the arrows line up with the grid edges */
+.modal-container.hourly-availability-modal:has(.hourly-calendar-inline) .modal-scrollable-content-body {
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: visible !important;
+  padding-right: 0;
+}
+
+/* 3. Calendar block: one shared cell height + one shared gap
+      so the weekday row and the day grid always match column-for-column */
+.hourly-calendar-inline {
+  --cal-gap: 6px;
+  --cal-day-h: clamp(34px, 5.4vh, 44px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+/* 4. Month header: arrows pinned to both ends, month name truly centred */
+.hourly-calendar-inline .calendar-month-traversal-control-panel {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+}
+
+.hourly-calendar-inline .calendar-active-month-heading-label {
+  text-align: center;
+  font-size: 15px;
+}
+
+.hourly-calendar-inline .btn-calendar-nav-arrow {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+/* 5. Weekday row + day grid: identical column tracks and gaps */
+.hourly-calendar-inline .calendar-weekdays-grid,
+.hourly-calendar-inline .calendar-days-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--cal-gap);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.hourly-calendar-inline .calendar-weekdays-grid {
+  margin-bottom: 2px;
+}
+
+.hourly-calendar-inline .weekday-label {
+  display: block;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* 6. Fixed row height (no stretching) and compact total height */
+.hourly-calendar-inline .calendar-days-matrix-grid {
+  grid-auto-rows: var(--cal-day-h);
+  align-content: start;
+}
+
+.hourly-calendar-inline .calendar-day {
+  width: 100%;
+  height: var(--cal-day-h);
+  aspect-ratio: auto;
+  margin: 0;
+}
+
+/* 7. Footer (Done button): consistent spacing, right aligned */
+.modal-container.hourly-availability-modal:has(.hourly-calendar-inline) .modal-actions-wrapper {
+  justify-content: flex-end;
+  margin-top: 6px;
+  padding-top: 14px;
+}
+
+/* 8. Small screens */
+@media (max-width: 600px) {
+  .modal-container.hourly-availability-modal:has(.hourly-calendar-inline) {
+    width: calc(100vw - 24px);
+    padding: 20px 14px 16px;
+  }
+
+  .hourly-calendar-inline {
+    --cal-gap: 4px;
+    --cal-day-h: clamp(32px, 5vh, 38px);
+  }
+
+  .hourly-calendar-inline .calendar-month-traversal-control-panel {
+    grid-template-columns: 34px minmax(0, 1fr) 34px;
+  }
+
+  .hourly-calendar-inline .btn-calendar-nav-arrow {
+    width: 34px;
+    height: 34px;
+  }
+}
+/* ==========================================
+   FINAL MOBILE MESSAGES RESPONSIVE FIX
+========================================== */
+
+@media (max-width: 768px) {
+
+  .nb-normal-messages-section {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+
+    overflow: hidden !important;
+  }
+
+  .nb-normal-messages-section .nb-chat-stage {
+    width: 100% !important;
+    min-width: 0 !important;
+
+    height: 500px !important;
+    min-height: 0 !important;
+
+    overflow: hidden !important;
+
+    position: relative !important;
+  }
+
+  .nb-normal-messages-section .nb-chat-content-layer {
+    width: 100% !important;
+    height: 100% !important;
+
+    min-width: 0 !important;
+
+    position: relative !important;
+    z-index: 1 !important;
+  }
+
+  .nb-normal-messages-section .nb-chat-panel {
+    width: 100% !important;
+    height: 100% !important;
+
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    overflow: hidden !important;
+  }
+
+  /* Full logo without cropping */
+  .nb-normal-messages-section
+  .nb-chat-stage > .nb-chat-watermark {
+
+    position: absolute !important;
+
+    left: 50% !important;
+    top: 50% !important;
+
+    transform: translate(-50%, -50%) !important;
+
+    width: 85% !important;
+    max-width: 320px !important;
+
+    height: auto !important;
+    max-height: 85% !important;
+
+    object-fit: contain !important;
+    object-position: center !important;
+
+    opacity: 0.20 !important;
+
+    z-index: 0 !important;
+    pointer-events: none !important;
+  }
+
+  /* Transparent chat background */
+  .nb-normal-messages-section
+  .nb-chat-panel-thread-col,
+
+  .nb-normal-messages-section
+  .nb-chat-thread,
+
+  .nb-normal-messages-section
+  .nb-chat-empty-state {
+
+    background: transparent !important;
+  }
+
+  /* Conversation list remains readable */
+  .nb-normal-messages-section
+  .nb-chat-panel-inbox-col {
+
+    background: transparent !important;
+  }
+
+}
+/* =========================================================
+   REJECTED BOOKING — VIEW REASON POPUP
+   ========================================================= */
+
+.provider-booking-rejection-status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.provider-booking-rejection-status-btn:hover .provider-booking-status {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(219, 39, 119, 0.14);
+}
+
+.provider-booking-rejection-status-btn .provider-booking-status {
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.booking-rejection-view-modal {
+  width: 420px;
+  max-width: 92vw;
+  padding: 28px 24px 22px;
+  border-radius: 18px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.booking-rejection-view-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--nb-danger-soft);
+  color: var(--nb-danger);
+  font-size: 22px;
+}
+
+.booking-rejection-view-title {
+  margin: 0;
+  color: var(--nb-ink);
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.booking-rejection-view-service {
+  margin: 6px 0 18px;
+  color: var(--nb-muted);
+  font-size: 13px;
+}
+
+.booking-rejection-view-reason {
+  padding: 16px;
+  border: 1px solid rgba(219, 39, 119, 0.16);
+  border-radius: 14px;
+  background: #FFF8FC;
+  text-align: left;
+}
+
+.booking-rejection-view-reason strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--nb-ink);
+  font-family: var(--font-heading);
+  font-size: 14px;
+}
+
+.booking-rejection-view-reason p {
+  margin: 0;
+  color: var(--nb-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.booking-rejection-view-actions {
+  margin-top: 18px;
+}
+
+.booking-rejection-view-close {
+  width: 100%;
+  min-height: 42px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--nb-pink);
+  color: #ffffff;
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.booking-rejection-view-close:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 18px rgba(219, 39, 119, 0.20);
+}

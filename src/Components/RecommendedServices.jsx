@@ -83,12 +83,35 @@ const RecommendedServices = () => {
   // CATEGORY CLICK
   // ==========================================
 
-  const handleCategoryClick = (category) => {
-    if (!category?.slug) {
-      return;
-    }
+  const CATEGORY_SLUG_ALIASES = {
+    "education": "education-tutoring",
+    "education-tutoring": "education-tutoring",
+    "mehndi-bridal": "mehendi-bridal",
+    "mehendi-bridal": "mehendi-bridal",
+    "beauty-wellness": "beauty-wellness",
+    "tailoring-fashion": "tailoring-fashion",
+    "food-catering": "food-catering",
+    "yoga-fitness": "yoga-fitness",
+    "home-services": "home-services",
+    "arts-crafts": "arts-crafts",
+    "hospitality": "hospitality",
+    "others": "others",
+  };
 
-    navigate(`/explore?category=${category.slug}`);
+  const slugifyCategory = (value) =>
+    String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/&/g, " ")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+  const handleCategoryClick = (category) => {
+    const rawSlug = category?.slug || slugifyCategory(category?.name);
+    if (!rawSlug) return;
+
+    const slug = CATEGORY_SLUG_ALIASES[rawSlug] || rawSlug;
+    navigate(`/explore?category=${encodeURIComponent(slug)}`);
   };
 
   // ==========================================

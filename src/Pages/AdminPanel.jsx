@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import "./AdminPanel.css";
 import api from "../services/api";
 
@@ -148,7 +149,7 @@ const DetailItem = ({ label, children, wide = false }) => (
   </div>
 );
 
-const AdminPanel = () => {
+const AdminPanelContent = () => {
   const [stats, setStats] = useState({
     totalProviders: 0,
     approvedProviders: 0,
@@ -160,6 +161,9 @@ const AdminPanel = () => {
   const [providers, setProviders] = useState([]);
   const [deletedProviders, setDeletedProviders] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [subcategories, setSubcategories] = useState([]);
+  const [newSubcategory, setNewSubcategory] = useState("");
+  const [subcategoryCategoryId, setSubcategoryCategoryId] = useState("");
 
   const [selectedProvider, setSelectedProvider] = useState(null);
 
@@ -178,6 +182,7 @@ const AdminPanel = () => {
   const [statusFilter, setStatusFilter] = useState("All");
 
   const [processingProviderId, setProcessingProviderId] = useState(null);
+  const [processingServiceId, setProcessingServiceId] = useState(null);
 
   const [deletingProviderId, setDeletingProviderId] = useState(null);
 
@@ -199,6 +204,12 @@ const AdminPanel = () => {
 
   const [rejectionReason, setRejectionReason] = useState("");
 
+  // Set when the admin arrives from a notification (header bell).
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handledNotificationKeyRef = useRef(null);
+  const [highlightServiceId, setHighlightServiceId] = useState(null);
+
   const fetchStats = async () => {
     try {
       const response = await api.get("/admin/stats");
@@ -217,26 +228,63 @@ const AdminPanel = () => {
     }
   };
 
-  const fetchProviders = async () => {
-    try {
-      const response = await api.get("/admin/providers");
+ const fetchProviders = async () => {
+  try {
+    const response = await api.get("/admin/providers");
 
-      const providerList = Array.isArray(response.data)
-        ? response.data
-        : [];
+    const providerList = Array.isArray(response.data)
+      ? response.data
+      : [];
 
-      setProviders(
-        providerList
-          .filter((provider) => !provider.deletion_requested_at)
-          .map((provider) => ({
+    const activeProviders = providerList.filter(
+      (provider) => !provider.deletion_requested_at
+    );
+
+    const providersWithServiceStatus = await Promise.all(
+      activeProviders.map(async (provider) => {
+        try {
+          const detailsResponse = await api.get(
+            `/admin/providers/${provider.id}/details`
+          );
+
+          const services = Array.isArray(detailsResponse.data?.services)
+            ? detailsResponse.data.services
+            : [];
+
+          const pendingServices = services.filter(
+            (service) =>
+              normalizeStatus(service.approval_status) === "pending"
+          );
+
+          return {
             ...provider,
             status: normalizeStatus(provider.status),
-          }))
-      );
-    } catch (error) {
-      console.error("Error fetching providers:", error);
-    }
-  };
+            services,
+            pendingServices,
+            pendingServiceCount: pendingServices.length,
+          };
+        } catch (error) {
+          console.error(
+            `Unable to fetch services for provider ${provider.id}:`,
+            error
+          );
+
+          return {
+            ...provider,
+            status: normalizeStatus(provider.status),
+            services: [],
+            pendingServices: [],
+            pendingServiceCount: 0,
+          };
+        }
+      })
+    );
+
+    setProviders(providersWithServiceStatus);
+  } catch (error) {
+    console.error("Error fetching providers:", error);
+  }
+};
 
   const fetchDeletedProviders = async () => {
     try {
@@ -251,6 +299,16 @@ const AdminPanel = () => {
     } catch (error) {
       console.error("Error fetching deleted providers:", error);
       setDeletedProviders([]);
+    }
+  };
+
+  const fetchSubcategories = async () => {
+    try {
+      const response = await api.get("/subcategories/");
+      setSubcategories(Array.isArray(response.data) ? response.data : []);
+    } catch (error) {
+      console.error("Error fetching subcategories:", error);
+      setSubcategories([]);
     }
   };
 
@@ -269,11 +327,18 @@ const AdminPanel = () => {
   };
 
   useEffect(() => {
-    fetchStats();
-    fetchProviders();
-    fetchDeletedProviders();
-    fetchCategories();
-  }, []);
+  fetchStats();
+  fetchProviders();
+  fetchDeletedProviders();
+  fetchCategories();
+  fetchSubcategories();
+}, []);
+// Refresh subcategories whenever Categories page opens
+useEffect(() => {
+  if (activePage === "categories") {
+    fetchSubcategories();
+  }
+}, [activePage]);
 
   const getCategoryName = (categoryId) => {
     const category = categories.find(
@@ -373,6 +438,8 @@ const AdminPanel = () => {
   const closeProviderDetails = () => {
     setShowModal(false);
 
+    setHighlightServiceId(null);
+
     setSelectedProvider(null);
 
     setDetailsError("");
@@ -384,50 +451,123 @@ const AdminPanel = () => {
     setRejectionReason("");
   };
 
-  const handleApprove = async (providerId) => {
-    try {
-      setProcessingProviderId(providerId);
+  // Header notification click: open that provider's details (and highlight
+  // the new service if the notification is about a service).
+  useEffect(() => {
+    const target = location.state;
+    const providerId = Number(target?.openProviderId);
 
-      await api.put(
-        `/admin/providers/${providerId}/approve`
-      );
-
-      setSelectedProvider((previous) =>
-        previous && previous.id === providerId
-          ? {
-            ...previous,
-            status: "approved",
-            rejection_reason: null,
-          }
-          : previous
-      );
-
-      await Promise.all([
-        fetchProviders(),
-        fetchStats(),
-      ]);
-
-      alert(
-        "Provider approved successfully."
-      );
-
-      return true;
-    } catch (error) {
-      console.error(
-        "Error approving provider:",
-        error.response?.data || error
-      );
-
-      alert(
-        error.response?.data?.detail ||
-        "Unable to approve provider."
-      );
-
-      return false;
-    } finally {
-      setProcessingProviderId(null);
+    if (!providerId || handledNotificationKeyRef.current === location.key) {
+      return;
     }
-  };
+    handledNotificationKeyRef.current = location.key;
+
+    setHighlightServiceId(
+      target?.openServiceId ? Number(target.openServiceId) : null
+    );
+    openProviderDetails({ id: providerId });
+
+    // Clear the navigation state so a page refresh does not reopen it.
+    navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
+  // Scroll the highlighted service into view once the details have loaded.
+  useEffect(() => {
+    if (!highlightServiceId || !showModal || detailsLoading) return undefined;
+
+    // Line the service card up at the top of the popup. A second pass runs
+    // after images have loaded, because they can shift the layout and leave
+    // the first scroll slightly off.
+    const scrollToService = () =>
+      document
+        .getElementById(`admin-service-${highlightServiceId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    const firstScroll = setTimeout(scrollToService, 120);
+    const correctionScroll = setTimeout(scrollToService, 900);
+    const clearTimer = setTimeout(() => setHighlightServiceId(null), 5000);
+
+    return () => {
+      clearTimeout(firstScroll);
+      clearTimeout(correctionScroll);
+      clearTimeout(clearTimer);
+    };
+  }, [highlightServiceId, showModal, detailsLoading]);
+
+ const handleServiceApproval = async (
+  providerId,
+  serviceId,
+  action
+) => {
+  if (!providerId || !serviceId) return;
+
+  let rejectionPayload = {};
+
+  if (action === "reject") {
+    const reason = window.prompt(
+      "Enter the reason for rejecting this service:"
+    );
+
+    if (reason === null) return;
+
+    if (!reason.trim()) {
+      alert("Rejection reason is required.");
+      return;
+    }
+
+    rejectionPayload = {
+      reason: reason.trim(),
+    };
+  }
+
+  try {
+    setProcessingServiceId(serviceId);
+
+    await api.put(
+      `/admin/providers/${providerId}/services/${serviceId}/${action}`,
+      rejectionPayload
+    );
+
+    const detailsResponse = await api.get(
+      `/admin/providers/${providerId}/details`
+    );
+
+    const updatedDetails = detailsResponse.data;
+
+    setSelectedProvider((previous) =>
+      previous?.id === providerId
+        ? {
+            ...updatedDetails,
+            status: normalizeStatus(updatedDetails.status),
+            services: Array.isArray(updatedDetails.services)
+              ? updatedDetails.services
+              : [],
+          }
+        : previous
+    );
+
+    await Promise.all([
+      fetchProviders(),
+      fetchStats(),
+    ]);
+
+    alert(
+      action === "approve"
+        ? "Service approved successfully."
+        : "Service rejected successfully."
+    );
+  } catch (error) {
+    console.error("Service approval error:", error);
+
+    alert(
+      error.response?.data?.detail ||
+      "Unable to update service approval."
+    );
+  } finally {
+    setProcessingServiceId(null);
+  }
+};
 
   const handleReject = async (
     providerId,
@@ -512,7 +652,9 @@ const AdminPanel = () => {
 
   const handleDeleteProvider = async (provider) => {
     const confirmed = window.confirm(
-      `Delete ${provider.full_name || "this provider"}?\n\nThe account will be hidden immediately and kept recoverable for 15 days. After that period, it can no longer be recovered.`
+      `Delete ${provider.full_name || "this provider"}?
+
+The account will be hidden immediately and kept recoverable for 15 days. After that period, it can no longer be recovered.`
     );
 
     if (!confirmed) return;
@@ -541,7 +683,9 @@ const AdminPanel = () => {
 
   const handleRestoreProvider = async (provider) => {
     const confirmed = window.confirm(
-      `Restore ${provider.full_name || "this provider"}?\n\nThe provider's services and public profile will become active again.`
+      `Restore ${provider.full_name || "this provider"}?
+
+The provider's services and public profile will become active again.`
     );
 
     if (!confirmed) return;
@@ -564,7 +708,9 @@ const AdminPanel = () => {
 
   const handlePermanentDeleteProvider = async (provider) => {
     const confirmed = window.confirm(
-      `PERMANENTLY DELETE ${provider.full_name || "this provider"}?\n\nThis permanently removes the provider account and all related services, packages, portfolio data, reviews, enquiries, bookings and chat records. This cannot be undone.`
+      `PERMANENTLY DELETE ${provider.full_name || "this provider"}?
+
+This permanently removes the provider account and all related services, packages, portfolio data, reviews, enquiries, bookings and chat records. This cannot be undone.`
     );
 
     if (!confirmed) return;
@@ -771,6 +917,8 @@ const AdminPanel = () => {
           fetchCategories(),
           fetchStats(),
         ]);
+
+        window.dispatchEvent(new Event("categoriesChange"));
       } catch (error) {
         console.error(
           "Error adding category:",
@@ -821,6 +969,7 @@ const AdminPanel = () => {
         );
 
         await fetchCategories();
+        window.dispatchEvent(new Event("categoriesChange"));
       } catch (error) {
         console.error(
           "Error renaming category:",
@@ -837,7 +986,9 @@ const AdminPanel = () => {
 
   const handleDeleteCategory = async (category) => {
     const confirmed = window.confirm(
-      `Delete category "${category.name}"?\n\nThis action cannot be undone.`
+      `Delete category "${category.name}"?
+
+This action cannot be undone.`
     );
 
     if (!confirmed) {
@@ -859,6 +1010,8 @@ const AdminPanel = () => {
         fetchStats(),
       ]);
 
+      window.dispatchEvent(new Event("categoriesChange"));
+
       alert("Category deleted successfully.");
     } catch (error) {
       console.error(
@@ -870,6 +1023,35 @@ const AdminPanel = () => {
         error.response?.data?.detail ||
         "Unable to delete category."
       );
+    }
+  };
+
+  const handleAddSubcategory = async () => {
+    const name = newSubcategory.trim();
+    if (!subcategoryCategoryId || !name) {
+      alert("Select a category and enter a subcategory name.");
+      return;
+    }
+    try {
+      await api.post("/subcategories/", {
+        category_id: Number(subcategoryCategoryId),
+        name,
+      });
+      setNewSubcategory("");
+      await fetchSubcategories();
+      alert("Subcategory added successfully.");
+    } catch (error) {
+      alert(error.response?.data?.detail || "Unable to add subcategory.");
+    }
+  };
+
+  const handleDeleteSubcategory = async (item) => {
+    if (!window.confirm(`Delete subcategory "${item.name}"?`)) return;
+    try {
+      await api.delete(`/subcategories/${item.id}`);
+      await fetchSubcategories();
+    } catch (error) {
+      alert(error.response?.data?.detail || "Unable to delete subcategory.");
     }
   };
 
@@ -1112,7 +1294,14 @@ const AdminPanel = () => {
                       ].includes(
                         providerStatus
                       );
+const pendingServices = provider.pendingServices || [];
 
+const hasPendingServices = pendingServices.length > 0;
+
+const needsProviderApproval = providerStatus === "pending";
+
+const canApproveAction =
+  needsProviderApproval || hasPendingServices;
                     const isProcessing =
                       processingProviderId ===
                       provider.id;
@@ -1158,15 +1347,17 @@ const AdminPanel = () => {
                         </td>
 
                         <td>
-                          <span
-                            className={`status ${providerStatus}`}
-                          >
-                            {STATUS_LABELS[
-                              providerStatus
-                            ] ||
-                              providerStatus}
-                          </span>
-                        </td>
+  <span className={`status ${providerStatus}`}>
+    {STATUS_LABELS[providerStatus] || providerStatus}
+  </span>
+
+  {hasPendingServices && (
+    <div className="admin-pending-service-count">
+      {pendingServices.length} service
+      {pendingServices.length !== 1 ? "s" : ""} pending approval
+    </div>
+  )}
+</td>
 
                         {activePage ===
                           "rejected" && (
@@ -1211,22 +1402,79 @@ const AdminPanel = () => {
                               </>
                             ) : (
                               <>
-                                <button
-                                  type="button"
-                                  className="approve-btn"
-                                  disabled={isProcessing || isDeleting}
-                                  onClick={() => handleApprove(provider.id)}
-                                >
-                                  {isProcessing ? "Processing..." : "Approve"}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="reject-btn"
-                                  disabled={!canReject || isProcessing || isDeleting}
-                                  onClick={() => handleTableReject(provider)}
-                                >
-                                  Reject
-                                </button>
+                               <button
+  type="button"
+  className="approve-btn"
+  disabled={
+    !canApproveAction ||
+    isProcessing ||
+    isDeleting ||
+    processingServiceId !== null
+  }
+  onClick={() => {
+    if (needsProviderApproval) {
+      handleApprove(provider.id);
+      return;
+    }
+
+    if (pendingServices.length === 1) {
+      handleServiceApproval(
+        provider.id,
+        pendingServices[0].id,
+        "approve"
+      );
+      return;
+    }
+
+    if (pendingServices.length > 1) {
+      alert(
+        "Multiple categories are pending. Click View and approve the required category."
+      );
+
+      openProviderDetails(provider);
+    }
+  }}
+>
+  {isProcessing ? "Processing..." : "Approve"}
+</button>
+                               <button
+  type="button"
+  className="reject-btn"
+  disabled={
+    (!canReject && !hasPendingServices) ||
+    isProcessing ||
+    isDeleting ||
+    processingServiceId !== null
+  }
+  onClick={() => {
+    if (needsProviderApproval) {
+      handleTableReject(provider);
+      return;
+    }
+
+    if (pendingServices.length === 1) {
+      handleServiceApproval(
+        provider.id,
+        pendingServices[0].id,
+        "reject"
+      );
+      return;
+    }
+
+    if (pendingServices.length > 1) {
+      alert(
+        "Multiple categories are pending. Click View and reject the required category."
+      );
+
+      openProviderDetails(provider);
+      return;
+    }
+
+    handleTableReject(provider);
+  }}
+>
+  Reject
+</button>
                                 <button
                                   type="button"
                                   className="delete-btn"
@@ -1734,7 +1982,12 @@ const AdminPanel = () => {
 
                     return (
                       <article
-                        className="admin-service-card"
+                        id={`admin-service-${service.id}`}
+                        className={`admin-service-card${
+                          Number(service.id) === Number(highlightServiceId)
+                            ? " admin-service-highlight"
+                            : ""
+                        }`}
                         key={
                           service.id
                         }
@@ -1771,6 +2024,77 @@ const AdminPanel = () => {
                                 "Uncategorized"}
                             </p>
                           </div>
+                          {/* INDIVIDUAL SERVICE APPROVAL */}
+<div className="admin-service-approval-section">
+
+  <div className="admin-service-approval-info">
+    <span>Admin Approval Status:</span>
+
+    <span
+      className={`status ${normalizeStatus(
+        service.approval_status
+      )}`}
+    >
+      {STATUS_LABELS[
+        normalizeStatus(service.approval_status)
+      ] || "Pending"}
+    </span>
+  </div>
+
+  {normalizeStatus(service.approval_status) === "rejected" &&
+    service.rejection_reason && (
+      <p className="admin-service-rejection-reason">
+        Rejection Reason: {service.rejection_reason}
+      </p>
+    )}
+
+  {!selectedProvider.deletion_requested_at && (
+    <div className="admin-service-approval-buttons">
+
+      <button
+        type="button"
+        className="approve-btn"
+        disabled={
+          normalizeStatus(service.approval_status) === "approved" ||
+          processingServiceId === service.id ||
+          processingServiceId !== null
+        }
+        onClick={() =>
+          handleServiceApproval(
+            selectedProvider.id,
+            service.id,
+            "approve"
+          )
+        }
+      >
+        {processingServiceId === service.id
+          ? "Processing..."
+          : "Approve"}
+      </button>
+
+      <button
+        type="button"
+        className="reject-btn"
+        disabled={
+          normalizeStatus(service.approval_status) === "rejected" ||
+          processingServiceId === service.id ||
+          processingServiceId !== null
+        }
+        onClick={() =>
+          handleServiceApproval(
+            selectedProvider.id,
+            service.id,
+            "reject"
+          )
+        }
+      >
+        Reject
+      </button>
+
+    </div>
+  )}
+
+</div>
                         </div>
 
                         <div className="admin-detail-grid compact">
@@ -2424,6 +2748,51 @@ const AdminPanel = () => {
                   Add Category
                 </button>
               </div>
+
+              <div className="subcategory-manager">
+                <h3>Subcategory Management</h3>
+                <p>Add subcategories under a category. Saved subcategories are used in provider registration, My Services, and Explore filters.</p>
+                <div className="subcategory-add-row">
+                  <select
+                    aria-label="Select category for subcategory"
+                    value={subcategoryCategoryId}
+                    onChange={(event) => setSubcategoryCategoryId(event.target.value)}
+                  >
+                    <option value="">Select Category</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>{category.name}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    maxLength={150}
+                    placeholder="Subcategory name"
+                    value={newSubcategory}
+                    onChange={(event) => setNewSubcategory(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === "Enter") handleAddSubcategory(); }}
+                  />
+                  <button type="button" className="view-btn" onClick={handleAddSubcategory}>Add Subcategory</button>
+                </div>
+                <div className="subcategory-list">
+                  {categories.map((category) => {
+                    const items = subcategories.filter((item) => Number(item.category_id) === Number(category.id));
+                    return (
+                      <div className="subcategory-category-row" key={category.id}>
+                        <strong>{category.name}</strong>
+                        <div className="subcategory-chip-list">
+                          {items.length ? items.map((item) => (
+                            <span className="subcategory-admin-chip" key={item.id}>
+                              {item.name}
+                              <button type="button" aria-label={`Delete ${item.name}`} onClick={() => handleDeleteSubcategory(item)}>×</button>
+                            </span>
+                          )) : <span className="subcategory-empty">No saved subcategories</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
             </div>
           </div>
         )}
@@ -2479,14 +2848,20 @@ const AdminPanel = () => {
                     </>
                   ) : (
                     <>
-                      <button
-                        type="button"
-                        className="approve-btn"
-                        disabled={processingProviderId === selectedProvider.id || deletingProviderId === selectedProvider.id}
-                        onClick={() => handleApprove(selectedProvider.id)}
-                      >
-                        {processingProviderId === selectedProvider.id ? "Processing..." : "Approve Provider"}
-                      </button>
+                   <button
+  type="button"
+  className="approve-btn"
+  disabled={
+    normalizeStatus(selectedProvider.status) === "approved" ||
+    processingProviderId === selectedProvider.id ||
+    deletingProviderId === selectedProvider.id
+  }
+  onClick={() => handleApprove(selectedProvider.id)}
+>
+  {processingProviderId === selectedProvider.id
+    ? "Processing..."
+    : "Approve Provider"}
+</button>
 
                       {["pending", "approved"].includes(normalizeStatus(selectedProvider.status)) && (
                         <button
@@ -2553,6 +2928,47 @@ const AdminPanel = () => {
         )}
     </div>
   );
+};
+
+// ---------------------------------------------------------------------
+// Admin route guard.
+// The dashboard (AdminPanelContent) is only rendered when an admin is
+// logged in. Otherwise the visitor is redirected to the login page and
+// none of the dashboard code runs, so no admin API calls are made.
+// It also re-checks whenever the login state changes (logout in this
+// tab via the "authChange" event, or in another tab via "storage").
+// ---------------------------------------------------------------------
+const isAdminLoggedIn = () => {
+  try {
+    return (
+      localStorage.getItem("isLoggedIn") === "true" &&
+      localStorage.getItem("role") === "admin"
+    );
+  } catch {
+    return false;
+  }
+};
+
+const AdminPanel = () => {
+  const [authorized, setAuthorized] = useState(isAdminLoggedIn);
+
+  useEffect(() => {
+    const syncAuth = () => setAuthorized(isAdminLoggedIn());
+
+    window.addEventListener("authChange", syncAuth);
+    window.addEventListener("storage", syncAuth);
+
+    return () => {
+      window.removeEventListener("authChange", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
+
+  if (!authorized) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <AdminPanelContent />;
 };
 
 export default AdminPanel;

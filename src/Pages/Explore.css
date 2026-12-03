@@ -3702,3 +3702,881 @@ body{
     object-fit: contain !important;
   }
 }
+
+
+/* =========================================================
+   FILTERS SIDEBAR - LIVE SEARCH
+   ========================================================= */
+
+.filter-search {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #F3F4F6;
+}
+
+.filter-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.filter-search-icon {
+  position: absolute;
+  left: 13px;
+  font-size: 13px;
+  color: #9CA3AF;
+  pointer-events: none;
+}
+
+.filter-search-box input {
+  width: 100%;
+  height: 42px;
+  padding: 0 38px 0 36px;
+  box-sizing: border-box;
+  border: 1px solid #111111;
+  border-radius: 12px;
+  background: #FFF8FB;
+  color: #111827;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.filter-search-box input::placeholder {
+  color: #9CA3AF;
+}
+
+.filter-search-box input:focus {
+  border-color: #EC4899;
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.12);
+}
+
+.filter-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #FCE7F3;
+  color: #DB2777;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.filter-search-clear:hover {
+  background: #F9C6E0;
+}
+
+.filter-search-count {
+  margin: 8px 2px 0;
+  font-size: 12px;
+  color: #6B7280;
+}
+
+
+/* =========================================================
+   COLLAPSIBLE FILTER SECTIONS (closed by default)
+   ========================================================= */
+
+.filter-group h4.filter-title {
+  margin-bottom: 0;
+  padding: 2px 0;
+  transition: color 0.2s ease;
+}
+
+.filter-group h4.filter-title:hover {
+  color: #DB2777;
+}
+
+.filter-group h4.filter-title svg {
+  font-size: 13px;
+  transition: transform 0.25s ease;
+}
+
+/* Arrow flips up when the section is open */
+.filter-group h4.filter-title.open {
+  margin-bottom: 14px;
+  color: #DB2777;
+}
+
+.filter-group h4.filter-title.open svg {
+  transform: rotate(180deg);
+}
+
+/* =========================================================
+   MOBILE SEARCH BUTTON WIDTH FIX
+   Keep pink button only as wide as its icon + Search label.
+   Desktop styles remain unchanged.
+   ========================================================= */
+@media (max-width: 768px) {
+  .explore-page .search-section .search-box {
+    gap: 8px !important;
+  }
+
+  .explore-page .search-section .search-box > button {
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    flex: 0 0 auto !important;
+    padding: 0 12px !important;
+    gap: 6px !important;
+    white-space: nowrap;
+    font-size: 13px !important;
+  }
+
+  .explore-page .search-section .explore-search-input-wrapper {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: 0 !important;
+  }
+
+  .explore-page .search-section .explore-search-input-wrapper input {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 13px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .explore-page .search-section .search-box > button {
+    padding: 0 9px !important;
+    gap: 5px !important;
+    font-size: 12px !important;
+  }
+}
+
+
+/* =========================================================
+   CARD HOVER EFFECTS (desktop / devices that support hover)
+   Adds: pink border glow, soft pink image tint, title colour,
+   filled "View Profile" button, price highlight and a press effect.
+   Existing lift + image zoom + action icons are kept.
+   ========================================================= */
+.provider-card{
+  transition:
+    transform .35s cubic-bezier(.22,.8,.3,1),
+    box-shadow .35s ease,
+    border-color .35s ease;
+}
+
+/* soft pink tint that fades in over the image area on hover */
+.provider-card::after{
+  content:"";
+  position:absolute;
+  top:0;
+  left:0;
+  width:100%;
+  height:220px;
+  background:linear-gradient(
+    to top,
+    rgba(236,72,153,.28) 0%,
+    rgba(236,72,153,0) 60%
+  );
+  opacity:0;
+  transition:opacity .35s ease;
+  pointer-events:none;
+  z-index:5;
+}
+
+.provider-card .card-content h3,
+.provider-card .price span{
+  transition:color .25s ease;
+}
+
+.provider-card .profile-btn{
+  transition:
+    background .25s ease,
+    color .25s ease,
+    box-shadow .25s ease,
+    letter-spacing .25s ease;
+}
+
+@media (hover:hover){
+  .provider-card:hover{
+    border-color:#ec4899;
+    box-shadow:
+      0 18px 40px rgba(236,72,153,.18),
+      0 4px 12px rgba(0,0,0,.06);
+  }
+
+  .provider-card:hover::after{ opacity:1; }
+
+  .provider-card:hover .card-content h3{ color:#db2777; }
+
+  .provider-card:hover .price span{ color:#db2777; }
+
+  /* View Profile button fills with pink when the card is hovered */
+  .provider-card:hover .profile-btn{
+    background:#ec4899;
+    color:#fff;
+    box-shadow:0 8px 18px rgba(236,72,153,.35);
+    letter-spacing:.3px;
+  }
+
+  /* press effect */
+  .provider-card:active{
+    transform:translateY(-3px) scale(.985);
+  }
+
+  /* List view: smaller lift so wide cards do not jump */
+  .providers-grid.list .provider-card:hover{
+    transform:translateY(-4px);
+  }
+
+  /* list view has no image tint (image is on the side) */
+  .providers-grid.list .provider-card::after{ display:none; }
+}
+
+/* keyboard users get the same highlight */
+.provider-card:focus-within{
+  border-color:#ec4899;
+  box-shadow:0 0 0 3px rgba(236,72,153,.18);
+}
+
+@media (prefers-reduced-motion:reduce){
+  .provider-card,
+  .provider-card::after,
+  .provider-card img{
+    transition:none !important;
+  }
+  .provider-card:hover{ transform:none !important; }
+  .provider-card:hover img{ transform:none !important; }
+}
+
+
+/* =========================================================
+   MOBILE FILTERS — chips + ☰ icon (after Price) + drawer
+   Applies only at 768px and below. Desktop sidebar unchanged.
+   ========================================================= */
+.mobile-filter-bar,
+.filters-close-btn,
+.filters-mobile-footer{
+  display:none;
+}
+
+.filters-scroll{
+  display:block;
+}
+
+@media (max-width:768px){
+
+  /* ---------- top bar: Category ▾  Rating ▾  Price ▾  ☰ ---------- */
+  .mobile-filter-bar{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    width:min(1400px,95%);
+    margin:0 auto 14px;
+    overflow-x:auto;
+    padding:2px 0;
+    scrollbar-width:none;
+  }
+
+  .mobile-filter-bar::-webkit-scrollbar{ display:none; }
+
+  .mobile-filter-chip{
+    flex:0 0 auto;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    height:40px;
+    padding:0 14px;
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    font:inherit;
+    font-size:14px;
+    color:#1f2937;
+    white-space:nowrap;
+    cursor:pointer;
+  }
+
+  .mobile-filter-chip svg{ font-size:11px; }
+
+  .mobile-filter-chip:active,
+  .mobile-filter-menu-btn:active{
+    border-color:#ec4899;
+    color:#db2777;
+  }
+
+  .mobile-filter-menu-btn{
+    position:relative;
+    flex:0 0 auto;
+    width:50px;
+    height:40px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    font-size:18px;
+    color:#1f2937;
+    cursor:pointer;
+  }
+
+  .mobile-filter-count{
+    position:absolute;
+    top:-6px;
+    right:-6px;
+    min-width:18px;
+    height:18px;
+    padding:0 5px;
+    border-radius:9px;
+    background:#ec4899;
+    color:#fff;
+    font-size:11px;
+    font-weight:700;
+    line-height:18px;
+    text-align:center;
+  }
+
+  /* ---------- sidebar: hidden until ☰ is tapped ---------- */
+  .explore-page .filters{
+    display:none !important;
+  }
+
+  .explore-page .filters.mobile-open{
+    display:flex !important;
+    flex-direction:column;
+    position:fixed;
+    top:0;
+    left:0;
+    right:0;
+    bottom:0;
+    width:100%;
+    height:100% !important;
+    z-index:10000;
+    margin:0 !important;
+    padding:0 !important;
+    background:#fff;
+    border:none;
+    border-radius:0;
+    animation:filtersSlideIn .25s ease-out;
+  }
+
+  @keyframes filtersSlideIn{
+    from{ transform:translateX(100%); }
+    to{ transform:translateX(0); }
+  }
+
+  .explore-page .filters .filters-scroll{
+    flex:1 1 auto;
+    min-height:0;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    padding:0 16px 16px;
+  }
+
+  /* header stays pinned: ← Filters ........ Reset */
+  .explore-page .filters .filter-header{
+    position:sticky;
+    top:0;
+    z-index:5;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin:0 -16px 14px;
+    padding:14px 16px;
+    background:#fff;
+    border-bottom:1px solid #f0e4eb;
+  }
+
+  .explore-page .filters .filter-header h3{
+    flex:1;
+    font-size:18px;
+  }
+
+  .filters-close-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:36px;
+    height:36px;
+    border:none;
+    background:transparent;
+    font-size:18px;
+    color:#1f2937;
+    cursor:pointer;
+  }
+
+  /* ---------- footer: Reset + Apply filter ---------- */
+  .filters-mobile-footer{
+    display:flex;
+    gap:10px;
+    flex:0 0 auto;
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+    background:#fff;
+    border-top:1px solid #f0e4eb;
+  }
+
+  .filters-footer-reset,
+  .filters-footer-apply{
+    height:46px;
+    border-radius:12px;
+    font:inherit;
+    font-size:15px;
+    font-weight:600;
+    cursor:pointer;
+  }
+
+  .filters-footer-reset{
+    flex:1;
+    background:#fff;
+    color:#1f2937;
+    border:1px solid #d1d5db;
+  }
+
+  .filters-footer-apply{
+    flex:2;
+    background:#ec4899;
+    color:#fff;
+    border:none;
+  }
+}
+
+
+/* =========================================================
+   MOBILE TWEAKS — smaller filter chips + aligned results bar
+   (<= 768px only; nothing else is changed)
+   ========================================================= */
+@media (max-width:768px){
+
+  /* ---------- smaller chips so ☰ fits on screen ---------- */
+  .mobile-filter-bar{
+    gap:6px;
+  }
+
+  .mobile-filter-chip{
+    height:36px;
+    padding:0 10px;
+    gap:6px;
+    font-size:12.5px;
+    border-radius:10px;
+  }
+
+  .mobile-filter-chip svg{ font-size:9px; }
+
+  .mobile-filter-menu-btn{
+    width:42px;
+    height:36px;
+    font-size:16px;
+    border-radius:10px;
+  }
+
+  /* ---------- Showing x of y + Sort by + view buttons ---------- */
+  .provider-section .top-bar{
+    flex-direction:column;
+    align-items:stretch;
+    justify-content:flex-start;
+    gap:10px;
+    min-height:0;
+    margin-bottom:16px;
+  }
+
+  .provider-section .top-bar p{
+    margin:0;
+    font-size:13px;
+    line-height:1.3;
+  }
+
+  .provider-section .sort-area{
+    display:flex !important;
+    flex-direction:row !important;
+    flex-wrap:nowrap !important;
+    align-items:center !important;
+    justify-content:space-between;
+    gap:10px;
+    width:100%;
+  }
+
+  .provider-section .sort-box{
+    display:flex;
+    flex:1 1 auto !important;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:8px;
+    width:auto !important;
+    min-width:0 !important;
+  }
+
+  .provider-section .sort-box span{
+    font-size:13px;
+    white-space:nowrap;
+  }
+
+  .provider-section .sort-box select{
+    flex:1 1 auto;
+    width:100%;
+    min-width:0;
+    height:38px;
+    font-size:13px;
+    padding:0 8px;
+  }
+
+  .provider-section .view-buttons{
+    flex:0 0 auto;
+    width:auto !important;
+    justify-content:flex-end;
+    gap:6px;
+  }
+
+  .provider-section .view-buttons button{
+    width:38px;
+    height:38px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+  }
+}
+
+
+/* =========================================================
+   MOBILE — Category / Rating / Price chips open a SLIDE-UP
+   sheet with only that section. The ☰ icon opens everything.
+   ========================================================= */
+@media (max-width:768px){
+
+  .explore-page .filters.mobile-open.sheet-mode{
+    justify-content:flex-end;
+    background:rgba(0,0,0,.45);
+    animation:filtersFadeIn .2s ease-out;
+  }
+
+  @keyframes filtersFadeIn{
+    from{ background:rgba(0,0,0,0); }
+    to{ background:rgba(0,0,0,.45); }
+  }
+
+  @keyframes filtersSheetUp{
+    from{ transform:translateY(100%); }
+    to{ transform:translateY(0); }
+  }
+
+  .explore-page .filters.sheet-mode .filters-scroll{
+    flex:0 1 auto;
+    max-height:70vh;
+    background:#fff;
+    border-radius:20px 20px 0 0;
+    animation:filtersSheetUp .28s ease-out;
+  }
+
+  .explore-page .filters.sheet-mode .filters-mobile-footer{
+    animation:filtersSheetUp .28s ease-out;
+  }
+
+  /* show ONLY the tapped section */
+  .explore-page .filters.sheet-mode .filter-search,
+  .explore-page .filters.sheet-mode .filter-group{
+    display:none;
+  }
+
+  .explore-page .filters.sheet-category .filter-group[data-section="category"],
+  .explore-page .filters.sheet-rating .filter-group[data-section="rating"],
+  .explore-page .filters.sheet-price .filter-group[data-section="price"]{
+    display:block;
+    border-bottom:none;
+    margin-bottom:0;
+    padding-bottom:0;
+  }
+
+  /* section stays open inside the sheet: no collapse arrow */
+  .explore-page .filters.sheet-mode .filter-group h4.filter-title{
+    pointer-events:none;
+  }
+
+  .explore-page .filters.sheet-mode .filter-group h4.filter-title svg{
+    display:none;
+  }
+}
+
+
+/* =========================================================
+   CATEGORY PILLS - scroll arrows (desktop + mobile)
+   The pills sit in one horizontally scrolling row; the arrows
+   appear on the left/right edge of the row when there is more to see.
+   ========================================================= */
+#category-pills{
+  position:relative;
+}
+
+.category-scroll-arrow{
+  position:absolute;
+  top:0;
+  z-index:5;
+  width:44px;
+  height:48px;
+  padding:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid #f0dbe5;
+  border-radius:50%;
+  background:#fff;
+  color:#e54d91;
+  font-size:14px;
+  cursor:pointer;
+  box-shadow:0 2px 8px rgba(0,0,0,.14);
+  -webkit-tap-highlight-color:transparent;
+  transition:background .2s ease, border-color .2s ease;
+}
+
+.category-scroll-arrow:hover,
+.category-scroll-arrow:active{
+  background:#fde7ef;
+  border-color:#e54d91;
+}
+
+.category-scroll-right svg{ transform:rotate(-90deg); }
+.category-scroll-left svg{ transform:rotate(90deg); }
+
+/* Desktop: keep pills on one scrolling row (same as mobile) and place
+   the arrows on the row's left/right edges. */
+@media (min-width:769px){
+  .category-row{
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    scrollbar-width:none;
+  }
+
+  .category-row::-webkit-scrollbar{
+    display:none;
+  }
+
+  .category-pill{
+    flex:0 0 auto;
+    white-space:nowrap;
+  }
+
+  .category-scroll-right{
+    right:calc((100% - min(1400px, 95%)) / 2);
+  }
+
+  .category-scroll-left{
+    left:calc((100% - min(1400px, 95%)) / 2);
+  }
+}
+
+/* Mobile: slightly smaller arrows to match the 40px pills */
+@media (max-width:768px){
+  .category-scroll-arrow{
+    width:40px;
+    height:40px;
+    font-size:13px;
+  }
+
+  .category-scroll-right{ right:4%; }
+  .category-scroll-left{ left:4%; }
+}
+
+@media (max-width:480px){
+  .category-scroll-right{ right:3%; }
+  .category-scroll-left{ left:3%; }
+}
+
+/* =========================================================
+   MOBILE (<= 768px) FINAL OVERRIDES
+   1) Grid/List toggle hidden - mobile always uses grid cards.
+   2) Top bar: "Showing ..." on the left, Sort dropdown on the right.
+   3) Grid card split: image ~60% / content ~40% (compact content).
+   Desktop (>= 769px) is not affected.
+   ========================================================= */
+@media (max-width: 768px){
+
+  /* 1) hide view toggle */
+  .explore-page .view-buttons{
+    display:none !important;
+  }
+
+  /* 2) top bar */
+  .explore-page .top-bar{
+    display:flex !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    gap:10px !important;
+    min-height:0 !important;
+    margin-bottom:14px !important;
+  }
+
+  .explore-page .top-bar > p{
+    flex:1 1 auto;
+    min-width:0;
+    margin:0;
+    font-size:12.5px;
+    line-height:1.35;
+  }
+
+  .explore-page .sort-area{
+    flex:0 0 auto !important;
+    width:auto !important;
+    gap:0 !important;
+  }
+
+  .explore-page .sort-box{
+    width:auto !important;
+    flex:0 0 auto !important;
+    gap:6px !important;
+  }
+
+  .explore-page .sort-box span{
+    font-size:12px;
+    white-space:nowrap;
+  }
+
+  .explore-page .sort-box select{
+    height:38px !important;
+    max-width:140px;
+    padding:0 8px !important;
+    font-size:13px;
+  }
+
+  /* 3) grid card: image 60% / content 40% */
+  .explore-page .providers-grid{
+    grid-template-columns:1fr !important;
+    gap:16px !important;
+  }
+
+  .explore-page .providers-grid .provider-card{
+    display:flex !important;
+    flex-direction:column !important;
+    height:430px !important;
+    border-radius:16px !important;
+    overflow:hidden;
+  }
+
+  .explore-page .providers-grid .provider-card > img{
+    flex:0 0 60% !important;
+    width:100% !important;
+    height:60% !important;
+    min-height:0 !important;
+    object-fit:cover;
+    border-radius:0 !important;
+  }
+
+  .explore-page .providers-grid .card-overlay{
+    height:60% !important;
+    padding:10px !important;
+  }
+
+  /* compact status strip (badges inline) */
+  .explore-page .providers-grid .provider-status-bar{
+    flex:0 0 auto !important;
+    display:flex !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    justify-content:flex-start !important;
+    gap:6px !important;
+    padding:7px 12px !important;
+    border-bottom:none !important;
+  }
+
+  .explore-page .providers-grid .provider-status-bar .status-left,
+  .explore-page .providers-grid .provider-status-bar .status-right{
+    margin:0 !important;
+    padding:3px 10px !important;
+    font-size:11px !important;
+    line-height:1.4;
+    white-space:nowrap;
+  }
+
+  /* compact content area */
+  .explore-page .providers-grid .card-content{
+    flex:1 1 auto !important;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    padding:2px 12px 12px !important;
+    overflow:hidden;
+  }
+
+  .explore-page .providers-grid .card-content h3{
+    font-size:15px !important;
+    line-height:1.25;
+    margin:0 0 3px !important;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+
+  .explore-page .providers-grid .meta-row{
+    gap:12px !important;
+    margin:0 0 4px !important;
+    font-size:12.5px !important;
+  }
+
+  .explore-page .providers-grid .price{
+    margin:4px 0 0 !important;
+    font-size:12.5px !important;
+  }
+
+  .explore-page .providers-grid .price span{
+    padding:4px 10px !important;
+    font-size:12.5px !important;
+  }
+
+  .explore-page .providers-grid .profile-btn{
+    height:34px !important;
+    margin-top:auto !important;
+    font-size:13px !important;
+    border-radius:8px !important;
+  }
+}
+
+/* =========================================================
+   LONG SERVICE NAMES
+   Desktop/tablet grid + list: keep the title to a maximum of
+   two lines (ellipsis after that) so every card in a row keeps
+   the same layout, and keep Price Range + View Profile pinned
+   to the bottom of the card. The full name is available through
+   the title tooltip. Mobile (<= 768px) keeps its existing
+   single-line ellipsis rules.
+   ========================================================= */
+@media (min-width: 769px){
+
+  .providers-grid .card-content h3{
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    line-clamp:2;
+    overflow:hidden;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+    text-overflow:ellipsis;
+  }
+
+  /* Grid view: card becomes a column so the bottom block aligns */
+  .providers-grid:not(.list) .provider-card{
+    display:flex;
+    flex-direction:column;
+  }
+
+  .providers-grid:not(.list) .provider-card > img,
+  .providers-grid:not(.list) .provider-card > .provider-status-bar{
+    flex-shrink:0;
+  }
+
+  .providers-grid:not(.list) .provider-card > .card-content{
+    flex:1 1 auto;
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+  }
+
+  /* Price Range + View Profile stick to the bottom of every card */
+  .providers-grid:not(.list) .provider-card > .card-content > .price{
+    margin-top:auto;
+    padding-top:14px;
+  }
+
+  .providers-grid:not(.list) .provider-card > .card-content > .profile-btn{
+    flex-shrink:0;
+  }
+}

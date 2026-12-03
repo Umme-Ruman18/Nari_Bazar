@@ -5,7 +5,7 @@ import {
   FaTimesCircle, FaCheck, FaTrash, FaBan, FaEye,
   FaThLarge, FaConciergeBell, FaCalendarCheck, FaComments, FaInbox,
   FaRegCalendarAlt, FaUserCircle, FaCog, FaTimes, FaChevronLeft, FaChevronRight,
-  FaStar, FaShieldAlt, FaPlus, FaPen, FaUser, FaMapMarkerAlt, FaMobileAlt, FaMapPin
+  FaStar, FaShieldAlt, FaPlus, FaPen, FaUser, FaMapMarkerAlt, FaMobileAlt, FaMapPin, FaSignOutAlt
 } from 'react-icons/fa';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
@@ -26,6 +26,42 @@ const getISTTodayDateString = () => {
   const m = String(istNow.getMonth() + 1).padStart(2, "0");
   const d = String(istNow.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+};
+
+// --- Format a backend (UTC) timestamp as an IST date + time, e.g.
+// "5 October 2026, 3:45 PM IST". The API sends naive UTC datetimes, so a
+// missing timezone is treated as UTC before converting.
+const formatISTDateTime = (value) => {
+  if (!value) return '';
+  const raw = String(value);
+  const iso = /(Z|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const datePart = date.toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata',
+  });
+  const timePart = date
+    .toLocaleTimeString('en-IN', {
+      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata',
+    })
+    .toUpperCase();
+  return `${datePart}, ${timePart} IST`;
+};
+
+// Contact details shown when an account has been deleted by the admin.
+const ADMIN_CONTACT_DETAILS = {
+  phone: '+91 94905 94867',
+  whatsapp: '+91 94905 94867',
+  emails: ['info@naribazar.in', 'support@naribazar.in'],
+  address: "8th Floor, Vaishnavi's Cynosure, Gachibowli Road, Hyderabad, Telangana - 500032",
+};
+
+// Redirection targets for each contact row in the deleted-account notice.
+const ADMIN_CONTACT_LINKS = {
+  phone: `tel:${ADMIN_CONTACT_DETAILS.phone.replace(/\s/g, '')}`,
+  whatsapp: `https://wa.me/${ADMIN_CONTACT_DETAILS.whatsapp.replace(/\D/g, '')}`,
+  address: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADMIN_CONTACT_DETAILS.address)}`,
 };
 
 // --- Stable client-side ids for brand-new (not-yet-saved) sub-offer rows ---
@@ -246,12 +282,34 @@ function ProviderDashboard() {
   const [modalSubcategoryNames, setModalSubcategoryNames] = useState([]);
   const [isModalSubcategoryDropdownOpen, setIsModalSubcategoryDropdownOpen] = useState(false);
 
+  // "Add manually" support, same behaviour (and same storage key) as the
+  // Register page so custom sub-categories are shared between both screens.
+  const [customSubcategories, setCustomSubcategories] = useState(() => {
+    try {
+      const saved = localStorage.getItem("naribazar_custom_subcategories");
+      const parsed = saved ? JSON.parse(saved) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      console.error("Failed to load custom sub-categories:", error);
+      return {};
+    }
+  });
+  const [showAddSubcategoryInput, setShowAddSubcategoryInput] = useState(false);
+  const [newSubcategoryText, setNewSubcategoryText] = useState('');
+  const [activeSubcategoryIndex, setActiveSubcategoryIndex] = useState(0);
+
   // Form Field Trackers
   const [modalServiceName, setModalServiceName] = useState('');
   const [modalServiceBio, setModalServiceBio] = useState('');
   const [modalServiceExperience, setModalServiceExperience] = useState('');
   const [modalCustomServiceTitle, setModalCustomServiceTitle] = useState('');
   const [modalServiceProfileImage, setModalServiceProfileImage] = useState('');
+  // Per-service availability, optional certificate images and preserved service mode.
+  const [modalIsAvailable, setModalIsAvailable] = useState(true);
+  const [modalServiceCertificates, setModalServiceCertificates] = useState([]);
+  const [modalCertificateFileNames, setModalCertificateFileNames] = useState({});
+  const [modalServiceMode, setModalServiceMode] = useState(null);
+  const [isServiceCertUploading, setIsServiceCertUploading] = useState(false);
   const [isProfileCategoryOthersVisible, setIsProfileCategoryOthersVisible] = useState(false);
   const [profileCustomCategoryValue, setProfileCustomCategoryValue] = useState('');
 
@@ -278,6 +336,7 @@ function ProviderDashboard() {
   const [rejectReasonDraft, setRejectReasonDraft] = useState('');
   const [bookingRejectingId, setBookingRejectingId] = useState(null);
   const [viewingBookingGroup, setViewingBookingGroup] = useState(null);
+  const [viewingRejectionGroup, setViewingRejectionGroup] = useState(null);
   const [recentlyUpdatedProviderGroupKeys, setRecentlyUpdatedProviderGroupKeys] = useState(() => new Set());
   const [reschedulingBookingId, setReschedulingBookingId] = useState(null);
 
@@ -406,7 +465,7 @@ function ProviderDashboard() {
   const getLegacyAvailabilityStorageKey = (providerId = profileForm.id) =>
     providerId ? `naribazar_provider_availability_${providerId}` : null;
 
-  const saveAvailabilityMap = (nextMap) => {
+  const saveAvailabilityMap = async (nextMap) => {
     const storageKey = getAvailabilityStorageKey();
     if (!storageKey) return;
 
@@ -418,7 +477,17 @@ function ProviderDashboard() {
         })
       );
     } catch (error) {
-      console.error("Failed to save calendar availability:", error);
+      console.error("Failed to save calendar availability locally:", error);
+    }
+
+    if (profileForm.id) {
+      try {
+        await api.put(`/availability/provider/${profileForm.id}`, {
+          busy_hours: nextMap,
+        });
+      } catch (err) {
+        console.error("Failed to sync availability to server:", err);
+      }
     }
   };
 
@@ -477,6 +546,12 @@ function ProviderDashboard() {
   }, [profileForm.id]);
 
   const [selectedEditDate, setSelectedEditDate] = useState(null);
+  // Unsaved slot edits for the date open in the hourly editor: { date, hours }.
+  // Nothing is written to busyHoursMap / localStorage until "Done" is clicked.
+  const [hourlyDraft, setHourlyDraft] = useState(null);
+  // The date heading in the slot editor toggles an in-popup calendar view.
+  const [isHourlyCalendarOpen, setIsHourlyCalendarOpen] = useState(false);
+  const [hourlyCalendarMonth, setHourlyCalendarMonth] = useState(() => new Date());
 
   const [currentCalendarMonth, setCurrentCalendarMonth] = useState(() => {
     const [y, m] = getISTTodayDateString().split("-");
@@ -484,6 +559,44 @@ function ProviderDashboard() {
   });
   const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+
+  // Set when the admin has deleted this provider's account (15-day recovery window).
+  const [adminDeletionNotice, setAdminDeletionNotice] = useState(null);
+  // =========================================================
+  // LOCK PAGE SCROLL WHEN DELETE / LOGOUT MODAL IS OPEN
+  // =========================================================
+    // =========================================================
+  // LOCK PAGE SCROLL WHEN ANY FULL-SCREEN MODAL IS OPEN
+  // =========================================================
+  useEffect(() => {
+    const isAnyModalOpen =
+      isDeleteAccountModalOpen ||
+      isLogoutModalOpen ||
+      rejectingGroupKey !== null ||
+      viewingBookingGroup !== null ||
+      viewingRejectionGroup !== null;
+
+    if (!isAnyModalOpen) {
+      return;
+    }
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    };
+  }, [
+    isDeleteAccountModalOpen,
+    isLogoutModalOpen,
+    rejectingGroupKey,
+    viewingBookingGroup,
+    viewingRejectionGroup
+  ]);
   const [, forceIstClockTick] = useState(0);
 
   useEffect(() => {
@@ -535,8 +648,35 @@ function ProviderDashboard() {
       })
       .catch(err => {
         console.error('Failed to load provider profile:', err);
-        showToast('Could not load your profile. Please login again.', 'error');
-        navigate('/login');
+
+        const redirectToLogin = () => {
+          showToast('Could not load your profile. Please login again.', 'error');
+          navigate('/login');
+        };
+
+        // A deleted account is hidden from the normal profile endpoint (404).
+        // Check the account endpoint so we can tell the provider why.
+        if (err?.response?.status !== 404) {
+          redirectToLogin();
+          return;
+        }
+
+        return api.get(`/providers/account/${providerId}`)
+          .then(accountRes => {
+            const account = accountRes?.data?.data ?? accountRes?.data ?? {};
+            if (account.deletion_requested_at) {
+              setAdminDeletionNotice({
+                deletedAt: account.deletion_requested_at,
+                recoverUntil: account.permanent_delete_at,
+              });
+            } else {
+              redirectToLogin();
+            }
+          })
+          .catch(accountErr => {
+            console.error('Failed to check account status:', accountErr);
+            redirectToLogin();
+          });
       })
       .finally(() => setIsProfileLoading(false));
   }, [navigate]);
@@ -545,9 +685,40 @@ function ProviderDashboard() {
   const loadCategories = () => {
     return api.get('/categories/')
       .then(res => {
-        const categoryData = Array.isArray(res.data) ? res.data : (res.data?.data || []);
-        setCategoriesFull(categoryData);
-        setDbCategoriesList(categoryData.map(c => c.name));
+        const responseData = res.data;
+        const categoryData = Array.isArray(responseData)
+          ? responseData
+          : Array.isArray(responseData?.data)
+            ? responseData.data
+            : Array.isArray(responseData?.categories)
+              ? responseData.categories
+              : Array.isArray(responseData?.items)
+                ? responseData.items
+                : Array.isArray(responseData?.results)
+                  ? responseData.results
+                  : Array.isArray(responseData?.data?.categories)
+                    ? responseData.data.categories
+                    : [];
+
+        const normalizedCategories = categoryData
+          .map((category) => ({
+            ...category,
+            id: category.id ?? category.category_id,
+            name: String(
+              category.name ?? category.category_name ?? category.title ?? ''
+            ).trim(),
+          }))
+          .filter((category) => category.id != null && category.name)
+          .filter((category, index, list) =>
+            list.findIndex(
+              (item) =>
+                String(item.id) === String(category.id) ||
+                item.name.toLowerCase() === category.name.toLowerCase()
+            ) === index
+          );
+
+        setCategoriesFull(normalizedCategories);
+        setDbCategoriesList(normalizedCategories.map((category) => category.name));
       })
       .catch(err => {
         console.error('Failed to load categories:', err);
@@ -569,6 +740,18 @@ function ProviderDashboard() {
     document.addEventListener("mousedown", handleOutsideSubcategoryClick);
     return () => document.removeEventListener("mousedown", handleOutsideSubcategoryClick);
   }, []);
+
+  // Persist provider-added sub-categories so they appear again next time.
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "naribazar_custom_subcategories",
+        JSON.stringify(customSubcategories)
+      );
+    } catch (error) {
+      console.error("Failed to save custom sub-categories:", error);
+    }
+  }, [customSubcategories]);
 
   const loadSubcategoriesForCategory = async (categoryId) => {
     if (!categoryId) {
@@ -966,46 +1149,6 @@ function ProviderDashboard() {
     };
   }, []);
 
-  // 🆕 Header <-> Dashboard photo sync.
-  // When the photo is uploaded / removed from the header profile menu,
-  // the header fires "provider-profile-photo-changed" with the new URL
-  // ("" when removed). Apply it right away so the hero avatar updates.
-  useEffect(() => {
-    const handleHeaderPhotoChange = (event) => {
-      const nextImage = event.detail?.profile_image || "";
-
-      setProfileForm((previous) => ({
-        ...previous,
-        profile_image: nextImage,
-        // clear the fallback columns too so an old photo can't show through
-        ...(nextImage
-          ? {}
-          : {
-              profile_photo: "",
-              profile_image_url: "",
-              profile_photo_url: "",
-              photo_url: "",
-              avatar_url: "",
-              image_url: "",
-            }),
-      }));
-
-      setHasAvatarError(false);
-    };
-
-    window.addEventListener(
-      "provider-profile-photo-changed",
-      handleHeaderPhotoChange
-    );
-
-    return () => {
-      window.removeEventListener(
-        "provider-profile-photo-changed",
-        handleHeaderPhotoChange
-      );
-    };
-  }, []);
-
   // --- 🖼️ PROVIDER PROFILE PHOTO ---
   // profileForm is spread from the full /providers/:id response, so whichever
   // column your backend stores the uploaded photo in is picked up here with no
@@ -1048,18 +1191,12 @@ function ProviderDashboard() {
   const uploadImageToServer = async (file) => {
     const formData = new FormData();
     formData.append("file", file);
-    // Provider dashboard gallery/service work samples belong in the portfolio folder.
-    formData.append("folder", "images/portfolios");
 
     const res = await api.post("/upload", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
 
-    const uploadedUrl = res.data?.secure_url || res.data?.url;
-    if (!uploadedUrl) {
-      throw new Error("Cloudinary did not return an image URL.");
-    }
-    return uploadedUrl;
+    return res.data.url;
   };
 
   const handleProcessSingleImageSelection = async (e, targetImageStateSetter) => {
@@ -1271,11 +1408,18 @@ function ProviderDashboard() {
     setModalSubcategoryId('');
     setModalSubcategoryNames([]);
     setIsModalSubcategoryDropdownOpen(false);
+    setShowAddSubcategoryInput(false);
+    setNewSubcategoryText('');
+    setActiveSubcategoryIndex(0);
     setSubcategoriesList([]);
     setModalCustomServiceTitle('');
     setModalServiceBio('');
     setModalServiceExperience('');
     setModalServiceProfileImage('');
+    setModalIsAvailable(true);
+    setModalServiceCertificates([]);
+    setModalCertificateFileNames({});
+    setModalServiceMode(null);
     setModalPortfolioImages([]);
     setModalNewPortfolioUrls([]);
     setModalOriginalPortfolioRecords([]);
@@ -1310,6 +1454,9 @@ function ProviderDashboard() {
     setActiveServiceId(service.id);
     setModalServiceName(service.service_name);
     setIsModalSubcategoryDropdownOpen(false);
+    setShowAddSubcategoryInput(false);
+    setNewSubcategoryText('');
+    setActiveSubcategoryIndex(0);
 
     let loadedSubcategories = [];
     if (service.category_id) {
@@ -1335,15 +1482,14 @@ function ProviderDashboard() {
         ? [legacySubcategoryName]
         : [];
 
-    // Only show the exact Explore subcategories for this category.
-    const exploreOptions = getExploreSubcategories(service.service_name);
-    const selectedNames = exploreOptions.length
-      ? rawSavedNames.filter((name) =>
-        exploreOptions.some(
-          (option) => option.trim().toLowerCase() === name.trim().toLowerCase()
-        )
-      )
-      : [];
+    // Keep every saved sub-category (preset ones and any custom ones added
+    // during registration or "Add manually") so editing never drops them.
+    const selectedNames = rawSavedNames.filter(
+      (name, index) =>
+        rawSavedNames.findIndex(
+          (other) => other.trim().toLowerCase() === name.trim().toLowerCase()
+        ) === index
+    );
 
     setModalSubcategoryNames(selectedNames);
 
@@ -1370,6 +1516,12 @@ function ProviderDashboard() {
     setModalServiceBio(service.service_bio || '');
     setModalServiceExperience(service.experience || '');
     setModalServiceProfileImage(service.service_profile_image || '');
+    setModalIsAvailable(normalizeAvailabilityFlag(service.is_item_available, true));
+    setModalServiceCertificates(
+      Array.isArray(service.certificates) ? service.certificates.filter(Boolean) : []
+    );
+    setModalCertificateFileNames({});
+    setModalServiceMode(service.service_mode ?? null);
     setModalPortfolioImages(service.portfolio_images || []);
     setModalNewPortfolioUrls([]);
     setModalOriginalPortfolioRecords(service.portfolio_records || []);
@@ -1404,6 +1556,9 @@ function ProviderDashboard() {
     setModalSubcategoryId('');
     setModalSubcategoryNames([]);
     setIsModalSubcategoryDropdownOpen(false);
+    setShowAddSubcategoryInput(false);
+    setNewSubcategoryText('');
+    setActiveSubcategoryIndex(0);
 
     const matchedCategory = categoriesFull.find(
       (category) => category.name === selectedCategoryName
@@ -1441,6 +1596,175 @@ function ProviderDashboard() {
       setModalSubcategoryId(firstSelectedRow?.id ? String(firstSelectedRow.id) : '');
       return nextNames;
     });
+  };
+
+  // Preset (Explore/Register) options + custom ones for the chosen category,
+  // plus anything already selected so saved custom values stay visible.
+  const getModalSubcategoryOptions = () => {
+    const categoryKey = String(modalServiceName || '').trim().toLowerCase();
+    const customKey = Object.keys(customSubcategories || {}).find(
+      (name) => name.trim().toLowerCase() === categoryKey
+    );
+    const customOptions = customKey && Array.isArray(customSubcategories[customKey])
+      ? customSubcategories[customKey]
+      : [];
+
+    const seen = new Set();
+    const merged = [];
+    [
+      ...getExploreSubcategories(modalServiceName),
+      ...subcategoriesList.map((item) => item?.name).filter(Boolean),
+      ...customOptions,
+      ...modalSubcategoryNames,
+    ].forEach((name) => {
+      const trimmed = String(name || '').trim();
+      const key = trimmed.toLowerCase();
+      if (!trimmed || seen.has(key)) return;
+      seen.add(key);
+      merged.push(trimmed);
+    });
+    return merged;
+  };
+
+  const isModalSubcategorySelected = (name) =>
+    modalSubcategoryNames.some(
+      (selected) => selected.trim().toLowerCase() === String(name).trim().toLowerCase()
+    );
+
+  const handleAddModalSubcategory = () => {
+    const trimmed = newSubcategoryText.trim();
+    if (!trimmed || !modalServiceName) return;
+
+    const alreadyListed = getModalSubcategoryOptions().some(
+      (name) => name.toLowerCase() === trimmed.toLowerCase()
+    );
+
+    if (!alreadyListed) {
+      setCustomSubcategories((previous) => ({
+        ...previous,
+        [modalServiceName]: [...(previous[modalServiceName] || []), trimmed],
+      }));
+    }
+
+    if (!isModalSubcategorySelected(trimmed)) {
+      toggleModalSubcategory(trimmed);
+    }
+
+    setNewSubcategoryText('');
+    setShowAddSubcategoryInput(false);
+  };
+
+  const handleCancelAddModalSubcategory = () => {
+    setNewSubcategoryText('');
+    setShowAddSubcategoryInput(false);
+  };
+
+  const openAddSubcategoryRow = () => {
+    setShowAddSubcategoryInput(true);
+    setNewSubcategoryText('');
+    setIsModalSubcategoryDropdownOpen(false);
+    setActiveSubcategoryIndex(0);
+  };
+
+  const handleSubcategoryTriggerKeyDown = (event) => {
+    if (!modalServiceName) return;
+    const options = getModalSubcategoryOptions();
+    const totalOptions = options.length + 1; // + "Add manually"
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setIsModalSubcategoryDropdownOpen(true);
+      setActiveSubcategoryIndex((previous) => (previous + 1) % totalOptions);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setIsModalSubcategoryDropdownOpen(true);
+      setActiveSubcategoryIndex((previous) => (previous - 1 + totalOptions) % totalOptions);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      setIsModalSubcategoryDropdownOpen(false);
+      setActiveSubcategoryIndex(0);
+    } else if ((event.key === 'Enter' || event.key === ' ') && isModalSubcategoryDropdownOpen) {
+      event.preventDefault();
+      if (activeSubcategoryIndex === options.length) {
+        openAddSubcategoryRow();
+        return;
+      }
+      const picked = options[activeSubcategoryIndex];
+      if (picked) toggleModalSubcategory(picked);
+    }
+  };
+
+  // --- Service certificates (optional, image files) ----------------------
+  const uploadFileToFolder = async (file, folder) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("folder", folder);
+
+    const res = await api.post("/upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+
+    return res.data?.secure_url || res.data?.url;
+  };
+
+  // Certificates are stored publicly so they can be shown on the provider
+  // profile. Same flow as registration: choose several files, list them, and
+  // allow each one to be removed.
+  const MAX_SERVICE_CERTIFICATES = 5;
+
+  const handleServiceCertificateSelection = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const imageFiles = files.filter((file) => String(file.type || '').startsWith('image/'));
+    if (imageFiles.length !== files.length) {
+      showToast('Only image files (JPG, JPEG or PNG) can be added as certificates.', 'warning');
+    }
+
+    const remainingSlots = Math.max(0, MAX_SERVICE_CERTIFICATES - modalServiceCertificates.length);
+    if (remainingSlots === 0) {
+      showToast(`You can add up to ${MAX_SERVICE_CERTIFICATES} certificates per service.`, 'warning');
+      return;
+    }
+
+    const filesToUpload = imageFiles.slice(0, remainingSlots);
+    if (imageFiles.length > filesToUpload.length) {
+      showToast(`Only ${MAX_SERVICE_CERTIFICATES} certificates are allowed. Extra images were skipped.`, 'warning');
+    }
+    if (filesToUpload.length === 0) return;
+
+    setIsServiceCertUploading(true);
+    try {
+      const results = await Promise.allSettled(
+        filesToUpload.map((file) => uploadFileToFolder(file, 'images/certificates'))
+      );
+
+      const uploaded = [];
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled' && result.value) {
+          uploaded.push({ url: result.value, name: filesToUpload[index].name });
+        }
+      });
+
+      if (uploaded.length < filesToUpload.length) {
+        showToast(`${filesToUpload.length - uploaded.length} certificate(s) failed to upload.`, 'warning');
+      }
+
+      setModalServiceCertificates((previous) =>
+        [...previous, ...uploaded.map((item) => item.url)].slice(0, MAX_SERVICE_CERTIFICATES)
+      );
+      setModalCertificateFileNames((previous) => ({
+        ...previous,
+        ...Object.fromEntries(uploaded.map((item) => [item.url, item.name])),
+      }));
+    } finally {
+      setIsServiceCertUploading(false);
+    }
+  };
+
+  const handleRemoveServiceCertificate = (index) => {
+    setModalServiceCertificates((previous) => previous.filter((_, i) => i !== index));
   };
 
   const handleOfferFieldChange = (index, field, value) => {
@@ -1519,7 +1843,9 @@ function ProviderDashboard() {
       service_bio: modalServiceBio.trim(),
       experience: modalServiceExperience.trim() || null,
       service_profile_image: modalServiceProfileImage,
-      is_item_available: true,
+      is_item_available: Boolean(modalIsAvailable),
+      service_mode: modalServiceMode,
+      certificates: modalServiceCertificates,
     };
 
     const savePortfolioImages = (serviceId) => {
@@ -1646,6 +1972,30 @@ function ProviderDashboard() {
     return "partial";
   };
 
+  // Busy hours currently shown in the hourly editor: the unsaved draft for this
+  // date if there is one, otherwise what is already saved.
+  const getEditorBusyHours = (dateString) =>
+    hourlyDraft && hourlyDraft.date === dateString
+      ? hourlyDraft.hours
+      : (busyHoursMap[dateString] || []);
+
+  // Save availability immediately whenever a slot is changed, so no separate
+  // confirmation button is needed and edits are retained when the modal closes.
+  const saveHourlyAvailability = (dateString, hours) => {
+    const normalizedHours = [...new Set(hours)].sort((a, b) => a - b);
+    setBusyHoursMap((prev) => {
+      const updated = { ...prev };
+      if (normalizedHours.length === 0) {
+        delete updated[dateString];
+      } else {
+        updated[dateString] = normalizedHours;
+      }
+      saveAvailabilityMap(updated);
+      return updated;
+    });
+    setHourlyDraft({ date: dateString, hours: normalizedHours });
+  };
+
   const toggleHourBusyStatus = (dateString, hour) => {
     const realBookedHours = backendBusyHoursMap[dateString] || bookedHoursFromBookings[dateString] || [];
     if (realBookedHours.includes(hour)) {
@@ -1653,41 +2003,90 @@ function ProviderDashboard() {
       return;
     }
 
-    setBusyHoursMap((prev) => {
-      const existing = prev[dateString] || [];
-
-      const nextHours = existing.includes(hour)
-        ? existing.filter((h) => h !== hour)
-        : [...existing, hour].sort((a, b) => a - b);
-
-      const updated = { ...prev };
-
-      if (nextHours.length === 0) {
-        delete updated[dateString];
-      } else {
-        updated[dateString] = nextHours;
-      }
-
-      saveAvailabilityMap(updated);
-      return updated;
-    });
+    const existing = getEditorBusyHours(dateString);
+    const nextHours = existing.includes(hour)
+      ? existing.filter((h) => h !== hour)
+      : [...existing, hour].sort((a, b) => a - b);
+    saveHourlyAvailability(dateString, nextHours);
   };
 
   const markWholeDayBusy = (dateString) => {
-    setBusyHoursMap((prev) => {
-      const updated = { ...prev, [dateString]: [...BUSINESS_HOURS] };
-      saveAvailabilityMap(updated);
-      return updated;
-    });
+    saveHourlyAvailability(dateString, [...BUSINESS_HOURS]);
   };
 
   const markWholeDayAvailable = (dateString) => {
-    setBusyHoursMap((prev) => {
-      const updated = { ...prev };
-      delete updated[dateString];
-      saveAvailabilityMap(updated);
-      return updated;
-    });
+    saveHourlyAvailability(dateString, []);
+  };
+
+  const commitHourlyDraft = () => {
+    setHourlyDraft(null);
+    setSelectedEditDate(null);
+  };
+
+  // Discard unsaved edits / close the calendar view whenever the editor closes without Done.
+  useEffect(() => {
+    if (!selectedEditDate) {
+      setHourlyDraft(null);
+      setIsHourlyCalendarOpen(false);
+    }
+  }, [selectedEditDate]);
+
+  // Clicking the date in the slot editor opens the full calendar inside the popup
+  // (no overlap with the slots); picking a date brings the slots back for that date.
+  const openHourlyDatePicker = () => {
+    if (!isHourlyCalendarOpen) {
+      const [y, m] = (selectedEditDate || getISTTodayDateString()).split("-").map(Number);
+      setHourlyCalendarMonth(new Date(y, m - 1, 1));
+    }
+    setIsHourlyCalendarOpen((open) => !open);
+  };
+
+  const handleHourlyDatePicked = (picked) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(picked)) return;
+    if (picked < getISTTodayDateString()) return; // past dates stay locked
+    setSelectedEditDate(picked);
+    const [pickedYear, pickedMonth] = picked.split("-").map(Number);
+    setCurrentCalendarMonth(new Date(pickedYear, pickedMonth - 1, 1));
+    setIsHourlyCalendarOpen(false);
+  };
+
+  const renderHourlyCalendarDays = () => {
+    const year = hourlyCalendarMonth.getFullYear();
+    const month = hourlyCalendarMonth.getMonth();
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
+    const todayISTString = getISTTodayDateString();
+    const cells = [];
+
+    const blankOffsets = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
+    for (let i = 0; i < blankOffsets; i++) {
+      cells.push(<div key={`hc-blank-${i}`} className="calendar-day empty-cell"></div>);
+    }
+    for (let day = 1; day <= totalDaysInMonth; day++) {
+      const dayStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dayStatus = getDayAvailabilityStatus(dayStr);
+      const isPastDate = dayStr < todayISTString;
+
+      let cls = "calendar-day actionable-day ";
+      if (isPastDate) cls += "day-past-completed";
+      else if (dayStatus === "busy") cls += "day-busy-red";
+      else if (dayStatus === "partial") cls += "day-partial-orange";
+      else cls += "day-available-green";
+      if (dayStr === todayISTString) cls += " day-is-today";
+      if (dayStr === selectedEditDate) cls += " day-selected-active";
+
+      cells.push(
+        <div
+          key={dayStr}
+          className={cls}
+          onClick={() => handleHourlyDatePicked(dayStr)}
+          title={isPastDate ? "Completed Date (Locked)" : "Click to view/edit this date's slots"}
+        >
+          {day}
+        </div>
+      );
+    }
+    return cells;
   };
 
   const renderCalendarDaysGrid = () => {
@@ -1746,6 +2145,14 @@ function ProviderDashboard() {
   };
   const handleLogoutAction = () => { setIsLogoutModalOpen(true); };
   const handleConfirmLogout = () => { localStorage.clear(); window.location.href = "/"; };
+
+  // OK on the "account deleted by admin" popup: sign the provider out.
+  // Admin-deleted notice: sign the provider out and return to the login page.
+  const handleAdminDeletionLogout = () => {
+    localStorage.clear();
+    window.dispatchEvent(new Event('authChange'));
+    window.location.href = '/login';
+  };
 
   const providerApprovalStatus = normalizeProviderStatus(profileForm.status);
 
@@ -1828,78 +2235,55 @@ function ProviderDashboard() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    // The section opens as a fixed centered popup, so the page behind it
-    // must NOT scroll (no scrollIntoView here).
     setActiveSection(sectionId);
+    window.setTimeout(() => {
+      sectionRefs.current[sectionId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
   };
 
   const exitFocusMode = () => setActiveSection('dashboard');
 
   // =========================================================
-  // LOCK PAGE SCROLL WHILE ANY POPUP / SECTION CARD IS OPEN
-  // Covers: taskbar section cards (My Services, Bookings, Messages,
-  // Enquiries ...) and every modal (Edit Details, Add Service,
-  // Manage availability, View all bookings, View service, etc.).
-  // Only the popup itself scrolls - the page behind it never moves,
-  // so the footer can't come up.
-  //
-  // NOTE: global CSS has `html, body { overflow-x: hidden }`, which stops
-  // `body { overflow: hidden }` from reaching the viewport. Pinning the
-  // body with position:fixed is what actually freezes the page.
-  // =========================================================
+// LOCK PAGE SCROLL WHEN ANY DASHBOARD POPUP / FOCUS SECTION
+// IS OPEN
+// =========================================================
+useEffect(() => {
   const isAnyPopupOpen =
     isFocusMode ||
     isProfileModalOpen ||
     isEmailChangeNoticeOpen ||
     isPhoneChangeNoticeOpen ||
-    isAllBookingsModalOpen ||
     isServiceModalOpen ||
     isServiceMoreModalOpen ||
+    isAllBookingsModalOpen ||
     Boolean(selectedEnquiryService) ||
-    Boolean(selectedEditDate) ||
-    Boolean(viewingBookingGroup) ||
-    Boolean(rejectingGroupKey) ||
     isDeleteAccountModalOpen ||
     isLogoutModalOpen;
 
-  useEffect(() => {
-    if (!isAnyPopupOpen) return undefined;
+  if (!isAnyPopupOpen) return undefined;
 
-    const html = document.documentElement;
-    const body = document.body;
-    const scrollY = window.scrollY || html.scrollTop || 0;
+  const previousBodyOverflow = document.body.style.overflow;
+  const previousHtmlOverflow = document.documentElement.style.overflow;
 
-    const prev = {
-      htmlOverflow: html.style.overflow,
-      bodyOverflow: body.style.overflow,
-      bodyPosition: body.style.position,
-      bodyTop: body.style.top,
-      bodyLeft: body.style.left,
-      bodyRight: body.style.right,
-      bodyWidth: body.style.width,
-    };
+  document.body.style.overflow = 'hidden';
+  document.documentElement.style.overflow = 'hidden';
 
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
-    body.style.position = 'fixed';
-    body.style.top = `-${scrollY}px`;
-    body.style.left = '0';
-    body.style.right = '0';
-    body.style.width = '100%';
-
-    return () => {
-      html.style.overflow = prev.htmlOverflow;
-      body.style.overflow = prev.bodyOverflow;
-      body.style.position = prev.bodyPosition;
-      body.style.top = prev.bodyTop;
-      body.style.left = prev.bodyLeft;
-      body.style.right = prev.bodyRight;
-      body.style.width = prev.bodyWidth;
-
-      // put the page back exactly where it was
-      window.scrollTo(0, scrollY);
-    };
-  }, [isAnyPopupOpen]);
+  return () => {
+    document.body.style.overflow = previousBodyOverflow;
+    document.documentElement.style.overflow = previousHtmlOverflow;
+  };
+}, [
+  isFocusMode,
+  isProfileModalOpen,
+  isEmailChangeNoticeOpen,
+  isPhoneChangeNoticeOpen,
+  isServiceModalOpen,
+  isServiceMoreModalOpen,
+  isAllBookingsModalOpen,
+  selectedEnquiryService,
+  isDeleteAccountModalOpen,
+  isLogoutModalOpen,
+]);
 
   const handleFocusBackdropClick = (event) => {
     if (event.target === event.currentTarget) {
@@ -1977,9 +2361,19 @@ function ProviderDashboard() {
     const hasPending = group.bookings.some((b) => String(b.booking_status || "").toLowerCase() === "pending");
     const hasConfirmed = group.bookings.some((b) => String(b.booking_status || "").toLowerCase() === "confirmed");
     const canReject = hasPending || hasConfirmed;
+    // "Mark as Completed" unlocks from the day of the booking (IST) onwards.
+    const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const confirmedBookingDates = group.bookings
+      .filter((b) => String(b.booking_status || "").toLowerCase() === "confirmed")
+      .map((b) => String(b.booking_date || "").slice(0, 10))
+      .filter(Boolean)
+      .sort();
+    const isBookingDayReached =
+      confirmedBookingDates.length === 0 || confirmedBookingDates[0] <= todayIST;
     const canDelete = commonStatus === "rejected" || commonStatus === "completed";
 
     const isActingOnGroup = bookingActionId === group.groupKey;
+    const isRejectBoxOpen = rejectingGroupKey === group.groupKey;
     const isRejectingGroup = bookingRejectingId === group.groupKey;
     const isDeletingGroup = bookingDeletingId === group.groupKey;
     const rejectionReasonToShow =
@@ -2021,11 +2415,6 @@ function ProviderDashboard() {
           </strong>
           <span>{firstBooking.customer_name || "Customer"}</span>
           <small>{hasSingleDate ? formatBookingDateLabel(uniqueDates[0]) : "Multiple dates"}</small>
-          {rejectionReasonToShow && (
-            <p className="provider-booking-rejection-note">
-              <strong>Your reason:</strong> {rejectionReasonToShow}
-            </p>
-          )}
           {pendingReschedule && (
             <div className="provider-booking-reschedule-note">
               <p>
@@ -2075,10 +2464,25 @@ function ProviderDashboard() {
                 </span>
               ))}
             </div>
-            <span className={`provider-booking-status status-${commonStatus}`}>
-              <span className="provider-booking-status-icon">{statusMeta.icon}</span>
-              {statusMeta.label}
-            </span>
+            {commonStatus === "rejected" && rejectionReasonToShow ? (
+  <button
+    type="button"
+    className="provider-booking-rejection-status-btn"
+    onClick={() => setViewingRejectionGroup(group)}
+    title="View rejection reason"
+    aria-label="View rejection reason"
+  >
+    <span className={`provider-booking-status status-${commonStatus}`}>
+      <span className="provider-booking-status-icon">{statusMeta.icon}</span>
+      {statusMeta.label}
+    </span>
+  </button>
+) : (
+  <span className={`provider-booking-status status-${commonStatus}`}>
+    <span className="provider-booking-status-icon">{statusMeta.icon}</span>
+    {statusMeta.label}
+  </span>
+)}
           </div>
           {hasPending && (
             <button
@@ -2095,7 +2499,8 @@ function ProviderDashboard() {
             <button
               type="button"
               className="booking-complete-btn"
-              disabled={isActingOnGroup}
+              disabled={isActingOnGroup || !isBookingDayReached}
+              title={isBookingDayReached ? undefined : "Available from the day of the booking"}
               onClick={() => updateGroupBookingStatus(group, "complete")}
             >
               <FaCheckDouble className="booking-btn-icon" />
@@ -2107,10 +2512,10 @@ function ProviderDashboard() {
               type="button"
               className="booking-delete-btn"
               disabled={isRejectingGroup}
-              onClick={() => openRejectReasonBox(group)}
+              onClick={() => (isRejectBoxOpen ? closeRejectReasonBox() : openRejectReasonBox(group))}
               title="Reject this booking request"
               aria-label="Reject booking request"
-              aria-haspopup="dialog"
+              aria-expanded={isRejectBoxOpen}
             >
               <FaBan className="booking-btn-icon" />
               Reject
@@ -2148,6 +2553,85 @@ function ProviderDashboard() {
             </button>
           )}
         </div>
+
+        {isRejectBoxOpen &&
+  createPortal(
+    <div
+      className="modal-overlay"
+      onClick={closeRejectReasonBox}
+      role="presentation"
+    >
+      <div
+        className="modal-container booking-reject-modal"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`reject-booking-title-${group.groupKey}`}
+      >
+        <button
+          type="button"
+          className="btn-modal-close-x"
+          onClick={closeRejectReasonBox}
+          disabled={isRejectingGroup}
+          aria-label="Close rejection popup"
+        >
+          <FaTimes />
+        </button>
+
+        <div className="booking-reject-modal-icon">
+          <FaBan />
+        </div>
+
+        <h3
+          id={`reject-booking-title-${group.groupKey}`}
+          className="booking-reject-modal-title"
+        >
+          Reject this booking?
+        </h3>
+
+        <p className="booking-reject-modal-sub">
+          Please provide a reason for rejecting this booking.
+          <br />
+          This is optional.
+        </p>
+
+        <textarea
+          id={`reject-reason-${group.groupKey}`}
+          className="booking-reject-reason-textarea booking-reject-modal-textarea"
+          placeholder="Optional — let the customer know why you're declining this request..."
+          value={rejectReasonDraft}
+          onChange={(e) => setRejectReasonDraft(e.target.value)}
+          disabled={isRejectingGroup}
+          autoFocus
+        />
+
+        <div className="booking-reject-modal-counter">
+          {rejectReasonDraft.length}/500
+        </div>
+
+        <div className="booking-reject-modal-actions">
+          <button
+            type="button"
+            className="booking-reject-modal-cancel"
+            disabled={isRejectingGroup}
+            onClick={closeRejectReasonBox}
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            className="booking-reject-confirm-btn"
+            disabled={isRejectingGroup}
+            onClick={() => submitGroupRejection(group)}
+          >
+            {isRejectingGroup ? "Rejecting..." : "Confirm Rejection"}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )}
       </div>
     );
   };
@@ -2156,6 +2640,76 @@ function ProviderDashboard() {
     return (
       <div className="dashboard-wrapper">
         <p className="caption" style={{ padding: '2rem', textAlign: 'center' }}>Loading your dashboard...</p>
+      </div>
+    );
+  }
+
+  // Admin-deleted account: the provider can log in, but only sees this notice.
+  if (adminDeletionNotice) {
+    const recoverUntilText = formatISTDateTime(adminDeletionNotice.recoverUntil);
+
+    return (
+      <div className="dashboard-wrapper">
+        {createPortal(
+          <div className="modal-overlay">
+            <div
+              className="modal-container text-center-modal-box admin-deleted-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="admin-deleted-title"
+            >
+              <FaTimesCircle className="admin-deleted-icon" aria-hidden="true" />
+
+              <h3 id="admin-deleted-title" className="admin-deleted-title">
+                Your account has been Blocked by the Admin
+              </h3>
+
+              <p className="admin-deleted-message">
+                For any queries,
+                please reach the admin before{' '}
+                {recoverUntilText ? <strong>{recoverUntilText}</strong> : 'the 15-day recovery period ends'}
+                . After this date and time the account will no longer be recovered.
+              </p>
+
+              <div className="admin-deleted-contact">
+                <div className="admin-deleted-contact-row">
+                  <FaPhoneAlt aria-hidden="true" />
+                  <a href={ADMIN_CONTACT_LINKS.phone}>{ADMIN_CONTACT_DETAILS.phone}</a>
+                </div>
+                <div className="admin-deleted-contact-row">
+                  <FaWhatsapp aria-hidden="true" />
+                  <a href={ADMIN_CONTACT_LINKS.whatsapp} target="_blank" rel="noopener noreferrer">
+                    WhatsApp: {ADMIN_CONTACT_DETAILS.whatsapp}
+                  </a>
+                </div>
+                {ADMIN_CONTACT_DETAILS.emails.map((email) => (
+                  <div className="admin-deleted-contact-row" key={email}>
+                    <FaEnvelope aria-hidden="true" />
+                    <a href={`mailto:${email}`}>{email}</a>
+                  </div>
+                ))}
+                <div className="admin-deleted-contact-row">
+                  <FaMapMarkerAlt aria-hidden="true" />
+                  <a href={ADMIN_CONTACT_LINKS.address} target="_blank" rel="noopener noreferrer">
+                    {ADMIN_CONTACT_DETAILS.address}
+                  </a>
+                </div>
+              </div>
+
+              <div className="admin-deleted-actions">
+                <button
+                  type="button"
+                  className="btn-primary admin-deleted-logout-btn"
+                  onClick={handleAdminDeletionLogout}
+                >
+                  <FaSignOutAlt aria-hidden="true" />
+                  Logout
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
       </div>
     );
   }
@@ -2350,23 +2904,6 @@ function ProviderDashboard() {
 
             </div>
 
-            <div className={`global-availability-toggle-row ${profileForm.is_available ? 'state-active' : 'state-paused'}`}>
-              <div>
-                <strong className="booking-status-header">Immediate booking status</strong>
-                <span className={`booking-status-subtext ${profileForm.is_available ? 'text-active-green' : 'text-paused-red'}`}>
-                  {profileForm.is_available ? "Active and accepting clients" : "Temporarily paused"}
-                </span>
-              </div>
-              <label className="checkbox-switch-container-label">
-                <input
-                  type="checkbox"
-                  checked={Boolean(profileForm.is_available)}
-                  onChange={(e) => updateProviderAvailability(e.target.checked)}
-                  className="native-hidden-checkbox"
-                />
-                <span className="custom-styled-toggle-box-indicator"></span>
-              </label>
-            </div>
           </section>
 
           {/* MY SERVICES — horizontal scroller */}
@@ -2780,7 +3317,8 @@ function ProviderDashboard() {
 
       {/* SERVICE ENQUIRIES POPUP */}
       {selectedEnquiryService && (
-        <div className="modal-overlay enquiry-service-modal-overlay" onClick={() => setSelectedEnquiryService(null)}>
+        createPortal(
+<div className="modal-overlay enquiry-service-modal-overlay" onClick={() => setSelectedEnquiryService(null)}>
           <div className="modal-container enquiry-service-modal" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="btn-modal-close-x" onClick={() => setSelectedEnquiryService(null)} aria-label="Close service enquiries">
               <FaTimes />
@@ -2817,12 +3355,15 @@ function ProviderDashboard() {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+ document.body
+)
       )}
 
       {/* SERVICE DETAILS POPUP (opened by clicking a service card) */}
       {isServiceMoreModalOpen && moreService && (
-        <div className="modal-overlay" onClick={() => setIsServiceMoreModalOpen(false)}>
+        createPortal(
+<div className="modal-overlay" onClick={() => setIsServiceMoreModalOpen(false)}>
           <div className="modal-container service-more-modal" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="btn-modal-close-x" onClick={() => setIsServiceMoreModalOpen(false)}>
               <FaTimes />
@@ -2846,9 +3387,48 @@ function ProviderDashboard() {
               </p>
 
               {moreService.experience && (
-                <div className="service-experience-display-card">
+                <div
+                  className="service-experience-display-card"
+                  role="button"
+                  tabIndex={0}
+                  title="Open this service provider's profile experience"
+                  onClick={() =>
+                    navigate(
+                      `/provider-profile/${moreService.provider_id || profileForm.id}?service=${moreService.id}#experience`
+                    )
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      navigate(
+                        `/provider-profile/${moreService.provider_id || profileForm.id}?service=${moreService.id}#experience`
+                      );
+                    }
+                  }}
+                >
                   <strong>Experience in this field</strong>
                   <p>{moreService.experience}</p>
+                </div>
+              )}
+
+              {(moreService.certificates || []).length > 0 && (
+                <div className="portfolio-row-view-container">
+                  <strong className="field-group-desc-label">
+                    Certificates ({moreService.certificates.length})
+                  </strong>
+                  <div className="photo-grid-accordion">
+                    {moreService.certificates.map((img, idx) => (
+                      <a
+                        key={`${img}-${idx}`}
+                        className="portfolio-thumb"
+                        href={img}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <img src={img} alt={`Certificate ${idx + 1}`} />
+                      </a>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -2905,12 +3485,15 @@ function ProviderDashboard() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+ document.body
+)
       )}
 
       {/* VIEW ALL BOOKINGS POPUP */}
       {isAllBookingsModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsAllBookingsModalOpen(false)}>
+        createPortal(
+<div className="modal-overlay" onClick={() => setIsAllBookingsModalOpen(false)}>
           <div className="modal-container all-bookings-modal" onClick={(e) => e.stopPropagation()}>
             <h3>All service bookings</h3>
             <p className="hourly-modal-subtext">
@@ -2952,12 +3535,15 @@ function ProviderDashboard() {
             </div>
 
           </div>
-        </div>
+        </div>,
+ document.body
+)
       )}
 
       {/* MODAL 1: EDIT PROFILE */}
       {isProfileModalOpen && (
-        <div
+        createPortal(
+<div
           className="modal-overlay"
           onClick={() => setIsProfileModalOpen(false)}
           role="presentation"
@@ -3038,12 +3624,15 @@ function ProviderDashboard() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+ document.body
+)
       )}
 
       {/* PHONE NUMBER CHANGE NOTICE */}
       {isPhoneChangeNoticeOpen && (
-        <div className="modal-overlay" onClick={() => setIsPhoneChangeNoticeOpen(false)}>
+        createPortal(
+<div className="modal-overlay" onClick={() => setIsPhoneChangeNoticeOpen(false)}>
           <div className="modal-container text-center-modal-box" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="btn-modal-close-x" onClick={() => setIsPhoneChangeNoticeOpen(false)}>
               <FaTimes />
@@ -3064,12 +3653,15 @@ function ProviderDashboard() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+ document.body
+)
       )}
 
       {/* EMAIL CHANGE NOTICE */}
       {isEmailChangeNoticeOpen && (
-        <div className="modal-overlay" onClick={() => setIsEmailChangeNoticeOpen(false)}>
+        createPortal(
+<div className="modal-overlay" onClick={() => setIsEmailChangeNoticeOpen(false)}>
           <div className="modal-container text-center-modal-box" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="btn-modal-close-x" onClick={() => setIsEmailChangeNoticeOpen(false)}>
               <FaTimes />
@@ -3090,12 +3682,15 @@ function ProviderDashboard() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+ document.body
+)
       )}
 
       {/* MODAL 2: SERVICE GROUP EDITOR */}
       {isServiceModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsServiceModalOpen(false)}>
+        createPortal(
+<div className="modal-overlay" onClick={() => setIsServiceModalOpen(false)}>
           <div className="modal-container multi-offer-modal" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="btn-modal-close-x" onClick={() => setIsServiceModalOpen(false)}>
               <FaTimes />
@@ -3107,7 +3702,7 @@ function ProviderDashboard() {
               <form onSubmit={handlePublishServicesForm} className="modal-form-element">
 
                 <div className="modal-split-fields-grid">
-                  <div className="modal-input-block-container">
+                  <div className="modal-input-block-container modal-field-full">
                     <label>Category name *</label>
                     <select
                       value={modalServiceName}
@@ -3123,8 +3718,11 @@ function ProviderDashboard() {
                     </select>
                   </div>
 
-                  <div className="modal-input-block-container">
+                  <div className="modal-input-block-container modal-field-full">
                     <label>Subcategories *</label>
+
+                    <div className="dashboard-subcategory-layout">
+                      <div className="dashboard-subcategory-main">
                     <div className={`dashboard-subcategory-picker ${!modalServiceName ? 'is-disabled' : ''
                       }`}>
                       <button
@@ -3133,7 +3731,11 @@ function ProviderDashboard() {
                         disabled={!modalServiceName}
                         aria-haspopup="listbox"
                         aria-expanded={isModalSubcategoryDropdownOpen}
-                        onClick={() => setIsModalSubcategoryDropdownOpen((open) => !open)}
+                        onClick={() => {
+                          setIsModalSubcategoryDropdownOpen((open) => !open);
+                          setActiveSubcategoryIndex(0);
+                        }}
+                        onKeyDown={handleSubcategoryTriggerKeyDown}
                       >
                         <span>
                           {modalSubcategoryNames.length > 0
@@ -3148,37 +3750,83 @@ function ProviderDashboard() {
                       </button>
 
                       {isModalSubcategoryDropdownOpen && modalServiceName && (
-                        <div className="dashboard-subcategory-menu" role="listbox">
-                          {getExploreSubcategories(modalServiceName).length > 0 ? (
-                            getExploreSubcategories(modalServiceName).map((subcategoryName) => {
-                              const isSelected = modalSubcategoryNames.some(
-                                (name) => name.trim().toLowerCase() === subcategoryName.trim().toLowerCase()
-                              );
+                        <div className="dashboard-subcategory-menu" role="listbox" aria-multiselectable="true">
+                          {getModalSubcategoryOptions().map((subcategoryName, index) => {
+                            const isSelected = isModalSubcategorySelected(subcategoryName);
 
-                              return (
-                                <button
-                                  type="button"
-                                  key={subcategoryName}
-                                  role="option"
-                                  aria-selected={isSelected}
-                                  className={`dashboard-subcategory-option ${isSelected ? 'selected' : ''}`}
-                                  onClick={() => toggleModalSubcategory(subcategoryName)}
-                                >
-                                  <span>{subcategoryName}</span>
-                                  {isSelected && <span className="dashboard-subcategory-check">✓</span>}
-                                </button>
-                              );
-                            })
-                          ) : (
-                            <div className="dashboard-subcategory-empty">
-                              No subcategories configured for this category.
-                            </div>
-                          )}
+                            return (
+                              <button
+                                type="button"
+                                key={subcategoryName}
+                                role="option"
+                                aria-selected={isSelected}
+                                className={`dashboard-subcategory-option ${isSelected ? 'selected' : ''} ${activeSubcategoryIndex === index ? 'keyboard-active' : ''}`}
+                                onMouseEnter={() => setActiveSubcategoryIndex(index)}
+                                onClick={() => toggleModalSubcategory(subcategoryName)}
+                              >
+                                <span>{subcategoryName}</span>
+                                {isSelected && <span className="dashboard-subcategory-check">✓</span>}
+                              </button>
+                            );
+                          })}
+
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected="false"
+                            className={`dashboard-subcategory-option dashboard-subcategory-add-option ${activeSubcategoryIndex === getModalSubcategoryOptions().length ? 'keyboard-active' : ''}`}
+                            onMouseEnter={() => setActiveSubcategoryIndex(getModalSubcategoryOptions().length)}
+                            onClick={openAddSubcategoryRow}
+                          >
+                            <span>＋ Add manually</span>
+                          </button>
                         </div>
                       )}
                     </div>
 
-                    {modalSubcategoryNames.length > 0 && (
+                    {showAddSubcategoryInput && (
+                      <div className="dashboard-subcategory-add-row">
+                        <input
+                          type="text"
+                          autoFocus
+                          className="dashboard-subcategory-add-input"
+                          placeholder="Type a new sub-category"
+                          value={newSubcategoryText}
+                          onChange={(e) => setNewSubcategoryText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddModalSubcategory();
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              handleCancelAddModalSubcategory();
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="dashboard-subcategory-add-cancel"
+                          onClick={handleCancelAddModalSubcategory}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className="dashboard-subcategory-add-confirm"
+                          onClick={handleAddModalSubcategory}
+                        >
+                          Add
+                        </button>
+                      </div>
+                    )}
+
+                    <small className="dashboard-subcategory-help">
+                      Choose one or more sub-categories for the selected category, or add your own.
+                    </small>
+                      </div>
+
+                      <div className="dashboard-subcategory-side">
+                    {modalSubcategoryNames.length > 0 ? (
                       <div className="dashboard-selected-subcategories">
                         <span className="dashboard-selected-subcategories-label">
                           Selected ({modalSubcategoryNames.length})
@@ -3198,11 +3846,18 @@ function ProviderDashboard() {
                           ))}
                         </div>
                       </div>
+                    ) : (
+                      <div className="dashboard-selected-subcategories is-empty">
+                        <span className="dashboard-selected-subcategories-label">
+                          Selected (0)
+                        </span>
+                        <p className="dashboard-selected-empty">
+                          No sub-categories selected yet.
+                        </p>
+                      </div>
                     )}
-
-                    <small className="dashboard-subcategory-help">
-                      Choose one or more sub-categories that match the selected category.
-                    </small>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="modal-input-block-container">
@@ -3302,6 +3957,86 @@ function ProviderDashboard() {
                   />
                 </div>
 
+                {/* OPTIONAL CERTIFICATIONS — same section as provider registration (images only) */}
+                <div className="svc-cert-section">
+                  <div className="svc-cert-heading">
+                    <strong className="svc-cert-title">
+                      Professional Certifications
+                      <span className="svc-cert-optional-badge">Optional</span>
+                    </strong>
+                    <p className="svc-cert-helper">
+                      Add relevant certificates for this service if you have them. This is not required to publish the service.
+                    </p>
+                  </div>
+
+                  <label
+                    className={`svc-cert-upload-btn ${(isServiceCertUploading || modalServiceCertificates.length >= MAX_SERVICE_CERTIFICATES) ? 'is-disabled' : ''}`}
+                  >
+                    <span className="svc-cert-upload-icon" aria-hidden="true">📁</span>
+                    <span className="svc-cert-upload-text">
+                      <strong>
+                        {isServiceCertUploading ? 'Uploading...' : 'Choose certification files'}
+                      </strong>
+                      <small>
+                        JPG, JPEG or PNG • Multiple files allowed • Up to {MAX_SERVICE_CERTIFICATES}
+                      </small>
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept=".jpg,.jpeg,.png"
+                      disabled={isServiceCertUploading || modalServiceCertificates.length >= MAX_SERVICE_CERTIFICATES}
+                      onChange={handleServiceCertificateSelection}
+                    />
+                  </label>
+
+                  {modalServiceCertificates.length > 0 && (
+                    <div className="svc-cert-file-list">
+                      {modalServiceCertificates.map((certificateUrl, index) => {
+                        const certificateName =
+                          modalCertificateFileNames[certificateUrl] || `Certificate ${index + 1}`;
+
+                        return (
+                          <div className="svc-cert-file-item" key={`${certificateUrl}-${index}`}>
+                            <span className="svc-cert-file-icon" aria-hidden="true">✓</span>
+                            <span className="svc-cert-file-name" title={certificateName}>
+                              {certificateName}
+                            </span>
+                            <button
+                              type="button"
+                              className="svc-cert-remove-btn"
+                              aria-label={`Remove ${certificateName}`}
+                              onClick={() => handleRemoveServiceCertificate(index)}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className={`nb-service-form-availability ${modalIsAvailable ? 'state-active' : 'state-paused'}`}>
+                  <div>
+                    <strong className="booking-status-header">Service availability</strong>
+                    <span className={`booking-status-subtext ${modalIsAvailable ? 'text-active-green' : 'text-paused-red'}`}>
+                      {modalIsAvailable
+                        ? 'Active — customers can book this service'
+                        : 'Paused — customers cannot book this service'}
+                    </span>
+                  </div>
+                  <label className="checkbox-switch-container-label">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(modalIsAvailable)}
+                      onChange={(e) => setModalIsAvailable(e.target.checked)}
+                      className="native-hidden-checkbox"
+                    />
+                    <span className="custom-styled-toggle-box-indicator"></span>
+                  </label>
+                </div>
+
                 <div className="offers-fields-scroll-area">
                   <label className="portfolio-uploader-title-label">
                     Packages * (at least one)
@@ -3367,21 +4102,77 @@ function ProviderDashboard() {
               </form>
             </div>
           </div>
-        </div>
+        </div>,
+ document.body
+)
       )}
 
       {/* MODAL: HOURLY AVAILABILITY EDITOR */}
       {selectedEditDate && (
-        <div className="modal-overlay" onClick={() => setSelectedEditDate(null)}>
+        createPortal(
+<div className="modal-overlay" onClick={() => setSelectedEditDate(null)}>
           <div className="modal-container hourly-availability-modal" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="btn-modal-close-x" onClick={() => setSelectedEditDate(null)}>
               <FaTimes />
             </button>
             <h3>
-              {new Date(selectedEditDate + "T00:00:00").toLocaleDateString('en-US', { weekday: 'long' })}
-              {", "}
-              {new Date(selectedEditDate + "T00:00:00").toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+              <button
+                type="button"
+                className="hourly-modal-date-btn"
+                onClick={openHourlyDatePicker}
+                title="Click to choose another date"
+                aria-label="Choose another date"
+                aria-expanded={isHourlyCalendarOpen}
+              >
+                <span>
+                  {new Date(selectedEditDate + "T00:00:00").toLocaleDateString('en-US', { weekday: 'long' })}
+                  {", "}
+                  {new Date(selectedEditDate + "T00:00:00").toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                </span>
+                <FaRegCalendarAlt aria-hidden="true" />
+              </button>
             </h3>
+            {isHourlyCalendarOpen ? (
+              <div className="modal-scrollable-content-body">
+                <div className="hourly-calendar-inline">
+                  <p className="hourly-modal-subtext">Pick a date to view and edit its slots.</p>
+                  <div className="calendar-month-traversal-control-panel">
+                    <button
+                      type="button"
+                      className="btn-calendar-nav-arrow"
+                      onClick={() => setHourlyCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
+                      aria-label="Previous month"
+                    >
+                      <FaChevronLeft />
+                    </button>
+                    <span className="calendar-active-month-heading-label">
+                      {hourlyCalendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-calendar-nav-arrow"
+                      onClick={() => setHourlyCalendarMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
+                      aria-label="Next month"
+                    >
+                      <FaChevronRight />
+                    </button>
+                  </div>
+                  <div className="calendar-weekdays-grid">
+                    {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+                      <div key={d} className="weekday-label">{d}</div>
+                    ))}
+                  </div>
+                  <div className="calendar-days-matrix-grid">{renderHourlyCalendarDays()}</div>
+                  <div className="calendar-legends-wrapper-row">
+                    <span className="legend-item"><span className="legend-box label-completed"></span>Past</span>
+                    <span className="legend-item"><span className="legend-box label-avail-green"></span>Free</span>
+                    <span className="legend-item"><span className="legend-box label-partial-orange"></span>Partly busy</span>
+                    <span className="legend-item"><span className="legend-box label-busy-red"></span>Busy</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
             <p className="hourly-modal-subtext">
               Tap a slot to mark it busy or free. Customers can't book busy slots.
             </p>
@@ -3399,7 +4190,7 @@ function ProviderDashboard() {
               <div className="hourly-slots-grid">
                 {BUSINESS_HOURS.map((hour) => {
                   const isReallyBooked = (bookedHoursFromBookings[selectedEditDate] || []).includes(hour);
-                  const isManuallyBusy = (busyHoursMap[selectedEditDate] || []).includes(hour);
+                  const isManuallyBusy = getEditorBusyHours(selectedEditDate).includes(hour);
                   const isHourBusy = isReallyBooked || isManuallyBusy;
                   return (
                     <button
@@ -3419,11 +4210,13 @@ function ProviderDashboard() {
               </div>
             </div>
 
-            <div className="modal-actions-wrapper">
-              <button type="button" className="btn-primary" onClick={() => setSelectedEditDate(null)}>Done</button>
-            </div>
+              </>
+            )}
+
           </div>
-        </div>
+        </div>,
+ document.body
+)
       )}
 
       {/* MODAL: VIEW BOOKING DETAILS */}
@@ -3457,7 +4250,8 @@ function ProviderDashboard() {
         const hasSingleDate = uniqueDates.length <= 1;
 
         return (
-          <div className="modal-overlay" onClick={() => setViewingBookingGroup(null)}>
+          createPortal(
+<div className="modal-overlay" onClick={() => setViewingBookingGroup(null)}>
             <div className="modal-container booking-details-modal" onClick={(e) => e.stopPropagation()}>
               <button type="button" className="btn-modal-close-x" onClick={() => setViewingBookingGroup(null)}>
                 <FaTimes />
@@ -3565,83 +4359,71 @@ function ProviderDashboard() {
                 <button type="button" className="btn-primary" onClick={() => setViewingBookingGroup(null)}>Close</button>
               </div>
             </div>
-          </div>
-        );
-      })()}
-
-      {/* MODAL: REJECT BOOKING (centered popup) */}
-      {rejectingGroupKey && (() => {
-        const group = groupedProviderBookings.find((g) => g.groupKey === rejectingGroupKey);
-        if (!group) return null;
-        const isRejectingGroup = bookingRejectingId === group.groupKey;
-        const MAX_REASON = 500;
-        return createPortal(
-          <div
-            className="modal-overlay"
-            onClick={() => { if (!isRejectingGroup) closeRejectReasonBox(); }}
-          >
-            <div
-              className="modal-container booking-reject-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="reject-modal-title"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                className="btn-modal-close-x"
-                disabled={isRejectingGroup}
-                onClick={closeRejectReasonBox}
-                aria-label="Close"
-              >
-                <FaTimes />
-              </button>
-
-              <div className="booking-reject-modal-icon" aria-hidden="true">
-                <FaBan />
-              </div>
-              <h3 id="reject-modal-title" className="booking-reject-modal-title">Decline this booking</h3>
-              <p className="booking-reject-modal-sub">
-                Please share a reason for rejecting this booking.
-                <br />
-                This will be visible to the customer.
-              </p>
-
-              <textarea
-                id={`reject-reason-${group.groupKey}`}
-                className="booking-reject-reason-textarea booking-reject-modal-textarea"
-                placeholder="Optional — let the customer know why"
-                value={rejectReasonDraft}
-                maxLength={MAX_REASON}
-                onChange={(e) => setRejectReasonDraft(e.target.value)}
-                disabled={isRejectingGroup}
-                autoFocus
-              />
-              <div className="booking-reject-modal-counter">{rejectReasonDraft.length}/{MAX_REASON}</div>
-
-              <div className="booking-reject-modal-actions">
-                <button
-                  type="button"
-                  className="booking-reject-modal-cancel"
-                  disabled={isRejectingGroup}
-                  onClick={closeRejectReasonBox}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="booking-reject-confirm-btn"
-                  disabled={isRejectingGroup}
-                  onClick={() => submitGroupRejection(group)}
-                >
-                  {isRejectingGroup ? "Rejecting..." : "Confirm Rejection"}
-                </button>
-              </div>
-            </div>
           </div>,
-          document.body
+ document.body
+)
         );
       })()}
+
+      {viewingRejectionGroup &&
+  createPortal(
+    <div
+      className="modal-overlay"
+      onClick={() => setViewingRejectionGroup(null)}
+    >
+      <div
+        className="modal-container booking-rejection-view-modal"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="booking-rejection-reason-title"
+      >
+        <button
+          type="button"
+          className="btn-modal-close-x"
+          onClick={() => setViewingRejectionGroup(null)}
+          aria-label="Close rejection reason"
+        >
+          <FaTimes />
+        </button>
+
+        <div className="booking-rejection-view-icon">
+          <FaBan />
+        </div>
+
+        <h3
+          id="booking-rejection-reason-title"
+          className="booking-rejection-view-title"
+        >
+          Rejection Reason
+        </h3>
+
+        <p className="booking-rejection-view-service">
+          {viewingRejectionGroup.bookings?.[0]?.service_name || "Service"}
+        </p>
+
+        <div className="booking-rejection-view-reason">
+          <strong>Your reason:</strong>
+          <p>
+            {viewingRejectionGroup.bookings?.find(
+              (booking) => booking.rejection_reason
+            )?.rejection_reason || "No reason provided."}
+          </p>
+        </div>
+
+        <div className="booking-rejection-view-actions">
+          <button
+            type="button"
+            className="booking-rejection-view-close"
+            onClick={() => setViewingRejectionGroup(null)}
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )}
 
       {/* MODAL 3: ACCOUNT DELETION */}
       {isDeleteAccountModalOpen &&

@@ -2934,9 +2934,11 @@ input[type="file"]::file-selector-button:hover {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.28);
 }
-
+/* Keep dropdown border neutral when validation fails */
 .custom-dropdown.input-error .custom-dropdown-trigger {
-  border-color: #ef4444;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .register-card.provider-card .service-config-container .custom-dropdown {
@@ -3367,21 +3369,28 @@ input[type="file"]::file-selector-button:hover {
   border: 1px solid rgba(126, 34, 206, 0.14) !important;
   box-shadow: 0 20px 50px rgba(30, 12, 45, 0.28) !important;
   color: #32124D !important;
+  text-align: center !important;
 }
 
 .confirm-popup.svg-confirm-popup h3 {
   color: #7E22CE !important;
+  text-align: center !important;
 }
 
 .confirm-popup.svg-confirm-popup p {
   color: #6B21A8 !important;
+  text-align: center !important;
 }
 
 /* Icon — approximately 5% larger */
 .svg-confirm-popup .svg-popup-icon-wrap {
   width: 50px !important;
   height: 50px !important;
+  margin: 0 auto 16px !important;
   color: #7E22CE !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 .svg-confirm-popup .svg-popup-icon-wrap svg {
@@ -3418,4 +3427,522 @@ input[type="file"]::file-selector-button:hover {
 .svg-confirm-popup .popup-buttons,
 .svg-confirm-popup .svg-popup-buttons {
   margin-top: 18px !important;
+}
+
+/* ==========================================
+   PROVIDER STEP 2 — SET PASSWORD
+   (locked until the email OTP is verified)
+========================================== */
+
+.set-password-section {
+  margin-top: 18px;
+  transition: opacity .3s ease;
+}
+
+.set-password-section.is-locked {
+  opacity: .55;
+}
+
+.set-password-section .set-password-wrap {
+  margin-bottom: 8px;
+}
+
+.input-icon-wrap .password-input {
+  padding-right: 52px !important;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, .7);
+  cursor: pointer;
+  z-index: 3;
+}
+
+.password-toggle:hover:not(:disabled) {
+  color: #ec4899;
+}
+
+.password-toggle:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.password-strength {
+  height: 3px;
+  margin: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .15);
+  overflow: hidden;
+}
+
+.password-strength-bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  transition: width .25s ease, background .25s ease;
+}
+
+.password-strength-bar.strength-1 { width: 25%;  background: #ef4444; }
+.password-strength-bar.strength-2 { width: 50%;  background: #f59e0b; }
+.password-strength-bar.strength-3 { width: 75%;  background: #84cc16; }
+.password-strength-bar.strength-4 { width: 100%; background: #22c55e; }
+
+.password-hint {
+  margin: 8px 4px 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, .7);
+}
+
+.password-hint.is-error {
+  color: #fca5a5;
+}
+
+@media (max-width: 480px) {
+  .set-password-section {
+    margin-top: 14px;
+  }
+
+  .password-hint {
+    font-size: 12px;
+  }
+}
+
+/* ==========================================
+   MOBILE — show the full masked email in the OTP row
+   The 150px Send OTP button left only ~90px for the email, so
+   "m***a@gmail.com" got cut off. On small screens the email gets its
+   own full-width line and the button sits right below it.
+========================================== */
+@media (max-width: 480px) {
+  .otp-phone-row,
+  .user-register-page .otp-phone-row {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+    margin-bottom: 14px;
+  }
+
+  .otp-phone-row .masked-phone-input {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    font-size: 15px;
+    letter-spacing: 0;
+    padding-left: 12px;
+    padding-right: 12px;
+    text-overflow: clip;
+  }
+
+  .otp-phone-row .send-otp-small-btn {
+    flex: 1 1 100%;
+    width: 100%;
+    height: 44px;
+    font-size: 14px;
+  }
+}
+
+/* ==========================================
+   CONFIRM PASSWORD + FLOATING SCROLL BUTTON
+========================================== */
+
+.confirm-password-wrap {
+  margin-top: 16px;
+  margin-bottom: 8px;
+}
+
+/* Zero-height sticky anchor: the button floats at the bottom-right of the
+   scrolling provider card without taking any layout space. */
+.card-scroll-anchor {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  overflow: visible;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.card-scroll-btn {
+  position: absolute;
+  right: 6px;
+  bottom: 14px;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8B3DFF, #E63E8C);
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  transition: transform .2s ease, box-shadow .2s ease;
+  animation: scrollBtnIn .25s ease;
+}
+
+.card-scroll-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(219, 39, 119, .4);
+}
+
+.card-scroll-btn:active {
+  transform: translateY(0);
+}
+
+@keyframes scrollBtnIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 480px) {
+  .card-scroll-btn {
+    width: 34px;
+    height: 34px;
+    right: 4px;
+    bottom: 10px;
+  }
+}
+
+
+/* ==========================================
+   WHITE INFO / WARNING POPUP (password requirements)
+   Uses the same white popup look as OTP Sent / Account Created.
+========================================== */
+
+.confirm-popup.icon-confirm-popup {
+  width: 340px;
+  max-width: 92vw;
+  padding: 28px 26px;
+  text-align: center;
+}
+
+.confirm-popup.icon-confirm-popup h3 {
+  font-size: 22px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.confirm-popup.icon-confirm-popup p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+
+/* =========================================================
+   FULL-VIEWPORT BACKGROUND FIX
+   Removes browser default margins and prevents white side gaps.
+   Existing registration styles remain unchanged.
+========================================================= */
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.register-container {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 100vh !important;
+  margin: 0 !important;
+  background-color: #0F0717 !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+}
+
+@supports (width: 100dvw) {
+  .register-container {
+    width: 100% !important;
+    min-height: 100dvh !important;
+  }
+}
+
+
+/* =========================================================
+   Cancel button in "manual add" rows (category + sub-category):
+   smaller fixed width so the input gets more room.
+   ========================================================= */
+.service-config-container .subcategory-add-row .subcategory-add-cancel {
+  flex: 0 0 76px !important;
+  width: 76px !important;
+  min-width: 0 !important;
+  padding: 8px 6px !important;
+}
+
+.service-config-container .subcategory-add-row .subcategory-add-confirm {
+  flex: 0 0 auto !important;
+  padding: 8px 18px !important;
+}
+
+/* =========================================================
+   Manual-add rows (category + sub-category):
+   text box 50%, Cancel 25%, Add 25%.
+   ========================================================= */
+.service-config-container .subcategory-add-row {
+  display: flex !important;
+  gap: 6px !important;
+  padding: 8px !important;
+}
+
+.service-config-container .subcategory-add-row .subcategory-add-input {
+  flex: 2 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 8px 10px !important;
+  font-size: 12.5px !important;
+  text-overflow: ellipsis;
+}
+
+.service-config-container .subcategory-add-row .subcategory-add-cancel,
+.service-config-container .subcategory-add-row .subcategory-add-confirm {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 8px 4px !important;
+  font-size: 12px !important;
+  text-align: center;
+}
+
+/* No red border/glow on the category dropdown (message text stays). */
+.service-config-container .custom-dropdown.input-error {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.service-config-container .custom-dropdown.input-error .custom-dropdown-trigger {
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  box-shadow: none !important;
+}
+
+
+/* =========================================================
+   Password Requirements popup — bullet list
+   ========================================================= */
+.confirm-popup.icon-confirm-popup .popup-bullets {
+  list-style: disc;
+  margin: 0 auto 18px;
+  padding: 0 0 0 22px;
+  width: fit-content;
+  max-width: 100%;
+  text-align: left;
+  color: #6b21a8;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.confirm-popup.icon-confirm-popup .popup-bullets li::marker {
+  color: #9333ea;
+}
+
+/* =========================================================
+   DROPDOWN FIXES - CATEGORY + SUB-CATEGORY
+   ========================================================= */
+
+/* The field that holds an open dropdown must paint above the fields that
+   follow it, otherwise the sub-category menu is hidden behind them. */
+.service-config-row:has(.custom-dropdown.is-open),
+.service-config-field:has(.custom-dropdown.is-open),
+.subcategory-chip-field:has(.custom-dropdown.is-open) {
+  position: relative;
+  z-index: 1000;
+}
+
+/* The 2px slide on hover moved the option out from under the pointer at
+   the edges, which made rows flicker. Colour change only. */
+.custom-dropdown-option:hover,
+.custom-dropdown-option.keyboard-active {
+  transform: none !important;
+}
+
+/* Leave breathing room when the menu is scrolled into view. */
+.custom-dropdown-menu {
+  scroll-margin-bottom: 24px;
+}
+
+
+/* =========================================================
+   SEARCH BOX IN PLACE OF THE DROPDOWN BUTTON
+   (Category + Sub-category)
+   ========================================================= */
+.dropdown-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.30);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.dropdown-search-box:hover {
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.dropdown-search-box:focus-within {
+  border-color: #D946EF;
+  box-shadow:
+    0 0 0 3px rgba(217, 70, 239, 0.20),
+    0 0 15px rgba(217, 70, 239, 0.22);
+}
+
+.dropdown-search-icon {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.dropdown-search-box:focus-within .dropdown-search-icon {
+  color: #ec4899;
+}
+
+.service-config-field .custom-dropdown .dropdown-search-input,
+.custom-dropdown .dropdown-search-input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 46px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: #fff !important;
+  font: inherit;
+  font-size: 14px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.custom-dropdown .dropdown-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.55) !important;
+  opacity: 1 !important;
+}
+
+.custom-dropdown-empty {
+  padding: 12px 13px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+}
+
+/* =========================================================
+   CATEGORY SEARCH DROPDOWN — LAYOUT ONLY
+   Scoped to the Category field so all other form fields/styles stay intact.
+========================================================= */
+.service-config-container .category-search-dropdown {
+  position: relative;
+  width: 100%;
+}
+
+.service-config-container .category-dropdown-search-box {
+  min-height: 39px;
+  height: 39px;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid rgba(168, 85, 247, 0.72);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+}
+
+.service-config-container .category-dropdown-search-box:focus-within {
+  border-color: #C026D3;
+  box-shadow: 0 0 0 2px rgba(192, 38, 211, 0.14);
+}
+
+.service-config-container .category-dropdown-search-box .dropdown-search-icon {
+  width: 14px;
+  height: 14px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.service-config-container .category-dropdown-search-box .dropdown-search-input {
+  height: 35px !important;
+  font-size: 12px !important;
+}
+
+.service-config-container .category-dropdown-chevron {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.service-config-container .category-dropdown-menu {
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  max-height: 190px;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid rgba(168, 85, 247, 0.68);
+  border-radius: 10px;
+  background: rgba(34, 20, 73, 0.97);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.24);
+}
+
+.service-config-container .category-dropdown-menu .custom-dropdown-option {
+  min-height: 34px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.service-config-container .category-dropdown-menu .custom-dropdown-option.selected {
+  background: linear-gradient(90deg, #7E22CE, #A21CAF);
+}
+
+.service-config-container .category-dropdown-menu .custom-dropdown-option.selected::after {
+  content: none;
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .service-config-container .category-dropdown-search-box {
+    min-height: 39px;
+    height: 39px;
+    padding: 0 9px;
+  }
+
+  .service-config-container .category-dropdown-menu {
+    max-height: 180px;
+  }
+
+  .service-config-container .category-dropdown-menu .custom-dropdown-option {
+    min-height: 33px;
+    padding: 7px 8px;
+  }
 }

@@ -30,20 +30,17 @@
 
 .provider-network {
   width: 100%;
-  padding: 90px 5%;
+  padding: 35px 3vw 80px;
 
+  /* Light pink background */
   background:
-    radial-gradient(
-      circle at 10% 20%,
-      rgba(219, 39, 119, 0.08),
-      transparent 28%
-    ),
-    radial-gradient(
-      circle at 90% 80%,
-      rgba(107, 33, 168, 0.08),
-      transparent 30%
-    ),
-    #fff5f8;
+    radial-gradient(circle at 10% 20%,
+      rgba(255, 160, 205, 0.18),
+      transparent 32%),
+    radial-gradient(circle at 90% 80%,
+      rgba(255, 182, 218, 0.20),
+      transparent 34%),
+    #fdeaf3;
 
   overflow: hidden;
   scroll-margin-top: 120px;
@@ -57,7 +54,7 @@
 ========================================================= */
 
 .provider-network__container {
-  width: min(1400px, 100%);
+  width: min(1800px, 100%);
   margin: 0 auto;
 
   display: grid;
@@ -68,7 +65,7 @@
 
   align-items: stretch;
 
-  gap: 55px;
+  gap: 28px;
 }
 
 
@@ -101,12 +98,13 @@
   width: 100%;
   max-width: 100%;
 
-  height: var(--network-card-height);
+  height: auto;
   min-height: var(--network-card-height);
 
-  padding: 18px;
+  padding: 16px 16px 12px;
 
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
 
@@ -137,10 +135,11 @@
   display: block;
 
   width: 100%;
-  height: 100%;
+  height: auto;
 
-  max-width: 100%;
-  max-height: 100%;
+  flex-shrink: 0;
+
+  border-radius: 20px;
 
   object-fit: contain;
   object-position: center;
@@ -169,12 +168,12 @@
 ========================================================= */
 
 .network-status {
-  position: absolute;
+  position: static;
 
-  left: 0;
-  right: 0;
+  width: 100%;
+  flex-shrink: 0;
 
-  bottom: 30px;
+  padding: 14px 0 4px;
 
   display: flex;
   align-items: center;
@@ -235,7 +234,7 @@
   width: 100%;
   max-width: 100%;
 
-  height: var(--network-card-height);
+  height: auto;
   min-height: var(--network-card-height);
 
   margin: 0;
@@ -529,7 +528,7 @@
 
 
   .provider-network {
-    padding: 75px 30px;
+    padding: 45px 30px 70px;
   }
 
 
@@ -542,7 +541,7 @@
 
   .india-map-card,
   .provider-network__content-card {
-    height: var(--network-card-height);
+    height: auto;
     min-height: var(--network-card-height);
   }
 
@@ -664,7 +663,7 @@
     height: auto;
     min-height: 0;
 
-    aspect-ratio: 1 / 0.82;
+    aspect-ratio: auto;
 
     padding: 12px;
 
@@ -733,7 +732,7 @@
   .india-map-card {
     width: 100%;
 
-    aspect-ratio: 1 / 0.88;
+    aspect-ratio: auto;
 
     padding: 8px;
 
@@ -750,7 +749,9 @@
 
   .india-provider-image {
     width: 100%;
-    height: 100%;
+    height: auto;
+
+    border-radius: 14px;
 
     object-fit: contain;
   }
@@ -886,7 +887,7 @@
   ------------------------------------------------ */
 
   .india-map-card {
-    aspect-ratio: 1 / 0.9;
+    aspect-ratio: auto;
 
     padding: 5px;
 

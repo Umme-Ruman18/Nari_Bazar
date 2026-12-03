@@ -2,7 +2,6 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
-
 class ServiceCreateSchema(BaseModel):
     provider_id: int
     category_id: Optional[int] = None
@@ -16,6 +15,7 @@ class ServiceCreateSchema(BaseModel):
     service_profile_image: Optional[str] = None
     is_item_available: bool = True
     service_mode: Optional[str] = None
+    certificates: List[str] = Field(default_factory=list)
 
 
 class ServiceUpdateSchema(BaseModel):
@@ -30,3 +30,5 @@ class ServiceUpdateSchema(BaseModel):
     service_profile_image: Optional[str] = None
     is_item_available: bool = True
     service_mode: Optional[str] = None
+    # Omitted (None) = keep the certificates already saved on the service.
+    certificates: Optional[List[str]] = None

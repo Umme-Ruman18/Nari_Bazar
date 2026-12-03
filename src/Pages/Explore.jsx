@@ -52,7 +52,33 @@ import {
   FaLink,
   FaWhatsapp,
   FaEye,
-  FaShoppingCart
+  FaShoppingCart,
+  FaTimes,
+  FaGem,
+  FaMusic,
+  FaMicrophone,
+  FaLanguage,
+  FaPenFancy,
+  FaMagic,
+  FaHandHoldingHeart,
+  FaBroom,
+  FaCamera,
+  FaGlassCheers,
+  FaLaptopCode,
+  FaHeartbeat,
+  FaPaw,
+  FaCar,
+  FaShoppingBag,
+  FaGift,
+  FaBriefcase,
+  FaTools,
+  FaSeedling,
+  FaTag,
+  FaBookmark,
+  FaFlag,
+  FaCompass,
+  FaLightbulb,
+  FaArrowLeft
 } from "react-icons/fa";
 
 import { FaHouse, FaS } from "react-icons/fa6";
@@ -173,164 +199,289 @@ const SUBCATEGORY_SEARCH_ALIASES = {
   ],
 };
 
+// "Others" must ALWAYS be the last category, even when new categories
+// are added later from the Admin dashboard.
+const isOthersCategory = (category) =>
+  String(category?.name || "").trim().toLowerCase() === "others";
+
+const moveOthersLast = (list) => [
+  ...list.filter((category) => !isOthersCategory(category)),
+  ...list.filter(isOthersCategory),
+];
+
+// ------------------------------------------------------------
+// DYNAMIC CATEGORY ICONS
+// Any category added later from the Admin dashboard automatically gets
+// a matching icon based on the words in its name.
+// Rules are checked from top to bottom - the FIRST match wins, so
+// more specific rules are placed above general ones.
+// To support a new keyword, just add a line to this list.
+// ------------------------------------------------------------
+const CATEGORY_ICON_RULES = [
+  [/^others?$/, FaEllipsisH],
+  [/translat|interpret|language/, FaLanguage],
+  [/speech|speak|voice|microphone|podcast|anchor/, FaMicrophone],
+  [/dance|music|sing|song|vocal|instrument/, FaMusic],
+  [/yoga|fitness|gym|exercise|aerobic|zumba|diet|workout/, FaDumbbell],
+  [/makeup|make-up|cosmetic/, FaMagic],
+  [/beauty|wellness|spa|salon|parlou?r|facial|skin|hair|nail/, FaSpa],
+  [/mehendi|mehndi|mehandi|henna|bridal/, FaPaintBrush],
+  [/jewel|accessor|gem|ornament|bangle|necklace/, FaGem],
+  [/tailor|stitch|fashion|cloth|boutique|garment|saree|dress|blouse/, FaTshirt],
+  [/food|cater|cook|kitchen|tiffin|bak(e|ery|ing)|snack|pickle|sweet/, FaUtensils],
+  [/writ|content|blog|author|editing|typing|typist|resume|copy/, FaPenFancy],
+  [/photo|video|camera|film|reel|studio/, FaCamera],
+  [/event|wedding|party|decor|celebrat/, FaGlassCheers],
+  [/tech|software|web|computer|laptop|digital|coding|online|\bit\b|\bapp\b/, FaLaptopCode],
+  [/health|medic|doctor|clinic|therap|physio|nurs/, FaHeartbeat],
+  [/elder|babysit|baby|child|kid|care/, FaHandHoldingHeart],
+  [/clean|maid|laundry|housekeep/, FaBroom],
+  [/repair|plumb|electric|carpent|mechanic|fix|install/, FaTools],
+  [/\bhome\b|house/, FaHome],
+  [/education|tutor|tuition|teach|school|class|coach|learn|course|training/, FaBook],
+  [/\barts?\b|craft|paint|pottery|handmade|draw|sketch|design/, FaPalette],
+  [/hospitality|hotel|guest|stay|accommodat|visitor|resort/, FaHotel],
+  [/pet|dog|\bcat\b|animal/, FaPaw],
+  [/travel|tour|trip|transport|driver|taxi|cab|vehicle|car\b/, FaCar],
+  [/shop|retail|store|market|sell|bag/, FaShoppingBag],
+  [/gift|hamper/, FaGift],
+  [/legal|law|account|tax|finance|consult|business|office/, FaBriefcase],
+  [/garden|plant|nursery|farm|organic/, FaSeedling],
+];
+
+// Used when no keyword matches. The icon is picked from the category name,
+// so the same category always gets the same icon (and different unknown
+// categories don't all look identical).
+const CATEGORY_FALLBACK_ICONS = [
+  FaStar,
+  FaTag,
+  FaBookmark,
+  FaFlag,
+  FaCompass,
+  FaLightbulb,
+];
+
+const getCategoryIcon = (name) => {
+  const text = String(name || "").trim().toLowerCase();
+
+  if (!text) {
+    return FaThLarge;
+  }
+
+  const matchedRule = CATEGORY_ICON_RULES.find(([pattern]) =>
+    pattern.test(text)
+  );
+
+  if (matchedRule) {
+    return matchedRule[1];
+  }
+
+  let hash = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    hash = (hash * 31 + text.charCodeAt(i)) % 100000;
+  }
+
+  return CATEGORY_FALLBACK_ICONS[hash % CATEGORY_FALLBACK_ICONS.length];
+};
+
+// ------------------------------------------------------------
+// CITY NAME GROUPING
+// "hy", "hyd", "HYD", "hyderbad", "Hyderabad" -> one "Hyderabad".
+// Works for any city: ignores case/spaces/symbols, treats short
+// prefixes as abbreviations, and fixes small typos.
+// ------------------------------------------------------------
+const normalizeCityName = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const cityEditDistance = (a, b) => {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [
+    i,
+    ...Array(b.length).fill(0),
+  ]);
+  for (let j = 1; j <= b.length; j += 1) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+  }
+  return dp[a.length][b.length];
+};
+
+const cityTitleCase = (text) =>
+  text.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+const citiesLookSame = (name, rep) => {
+  if (name === rep) return true;
+
+  // abbreviation: "hy" / "hyd" -> "hyderabad"
+  if (name.length >= 2 && rep.startsWith(name)) return true;
+
+  // small typo: "hyderbad" -> "hyderabad"
+  const shortest = Math.min(name.length, rep.length);
+  const allowed = shortest >= 9 ? 2 : shortest >= 5 ? 1 : 0;
+  return allowed > 0 && cityEditDistance(name, rep) <= allowed;
+};
+
+const buildCityIndex = (cities) => {
+  const counts = new Map();
+  cities.forEach((city) => {
+    const key = normalizeCityName(city);
+    if (key) counts.set(key, (counts.get(key) || 0) + 1);
+  });
+
+  // Longest names first, so full names become the group leader.
+  const keys = [...counts.keys()].sort((a, b) => b.length - a.length);
+
+  const clusters = []; // { rep, members: [] }
+  keys.forEach((key) => {
+    const matches = clusters.filter((c) => citiesLookSame(key, c.rep));
+    if (matches.length === 1) {
+      matches[0].members.push(key);
+    } else {
+      clusters.push({ rep: key, members: [key] });
+    }
+  });
+
+  const keyMap = new Map(); // any spelling -> group key
+  const displayByKey = new Map(); // group key -> label shown in dropdown
+
+  clusters.forEach((cluster) => {
+    cluster.members.forEach((m) => keyMap.set(m, cluster.rep));
+
+    // Show the most common full spelling (not an abbreviation).
+    const candidates = cluster.members.filter(
+      (m) => !cluster.members.some((o) => o !== m && o.startsWith(m))
+    );
+    candidates.sort(
+      (a, b) => counts.get(b) - counts.get(a) || b.length - a.length
+    );
+    displayByKey.set(cluster.rep, cityTitleCase(candidates[0] || cluster.rep));
+  });
+
+  return { keyMap, displayByKey };
+};
+
 const normalizeFilterText = (value) =>
   String(value || "").trim().toLowerCase();
-
-
-// Convert whatever the backend sends for service subcategories into
-// one clean array of labels.
-// Supported examples:
-//   ["Elderly Care & Assistance"]
-//   '["Elderly Care & Assistance"]'
-//   "Elderly Care & Assistance, Guest/Visitor Assistance"
-const normalizeSubCategoryList = (value) => {
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => {
-        if (typeof item === "string") {
-          return item.trim();
-        }
-
-        if (item && typeof item === "object") {
-          return String(
-            item.name ??
-            item.title ??
-            item.sub_category ??
-            item.subcategory ??
-            ""
-          ).trim();
-        }
-
-        return "";
-      })
-      .filter(Boolean);
-  }
-
-  if (value && typeof value === "object") {
-    const nested =
-      value.sub_categories ??
-      value.subcategories ??
-      value.items ??
-      value.data ??
-      [];
-
-    return normalizeSubCategoryList(nested);
-  }
-
-  if (typeof value !== "string") {
-    return [];
-  }
-
-  const trimmed = value.trim();
-
-  if (!trimmed) {
-    return [];
-  }
-
-  // PostgreSQL JSON/JSONB values often arrive as a JSON string.
-  try {
-    const parsed = JSON.parse(trimmed);
-
-    if (parsed !== trimmed) {
-      return normalizeSubCategoryList(parsed);
-    }
-  } catch {
-    // Not JSON; continue with normal text parsing.
-  }
-
-  return trimmed
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-};
-
-
-const getProviderSubCategories = (provider) =>
-  normalizeSubCategoryList(
-    provider?.sub_categories ??
-    provider?.subcategories ??
-    provider?.sub_category ??
-    provider?.subcategory ??
-    []
-  );
-
-
-const providerMatchesSubCategory = (provider, subCategory) => {
-  const selected = normalizeFilterText(subCategory);
-
-  if (!selected) {
-    return true;
-  }
-
-  const savedSubCategories =
-    getProviderSubCategories(provider).map(normalizeFilterText);
-
-  // Primary match: use the real sub_categories saved with the service.
-  if (
-    savedSubCategories.some(
-      (item) =>
-        item === selected ||
-        item.includes(selected) ||
-        selected.includes(item)
-    )
-  ) {
-    return true;
-  }
-
-  // Backward-compatible fallback for older records that may not yet have
-  // sub_categories populated but clearly contain the service name/title.
-  const providerText = getProviderFilterText(provider);
-
-  return getSubCategorySearchTerms(subCategory).some(
-    (term) => term && providerText.includes(term)
-  );
-};
 
 const getSubCategorySearchTerms = (subCategory) => {
   const normalized = normalizeFilterText(subCategory);
   return SUBCATEGORY_SEARCH_ALIASES[normalized] || [normalized];
 };
 
+const providerOfferTexts = (provider) =>
+  (provider?.offers || []).flatMap((offer) => [
+    offer?.offer_name,
+    offer?.title,
+    offer?.name,
+    offer?.description,
+  ]);
+
 const getProviderFilterText = (provider) =>
   [
     provider?.title,
+    provider?.service_name,
     provider?.name,
     provider?.full_name,
     provider?.service_description,
     provider?.bio,
     provider?.category,
+    provider?.subcategory,
+    ...providerOfferTexts(provider),
   ]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
 
-const providerMatchesParentCategory = (provider, category) => {
+// ------------------------------------------------------------
+// ONE SEARCH TEXT USED EVERYWHERE
+// Header search, Explore search bar and the sidebar search all use this
+// same blob, so the same word always gives the same cards.
+// Every word typed must be present somewhere in the blob.
+// Example: "bridal hyderabad" matches a Bridal service in Hyderabad.
+// ------------------------------------------------------------
+const getProviderSearchBlob = (provider, subMap = SUB_CATEGORY_MAP) =>
+  [
+    provider?.title,
+    provider?.service_name,
+    provider?.name,
+    provider?.full_name,
+    provider?.category,
+    provider?.subcategory,
+    provider?.city,
+    provider?.bio,
+    provider?.service_description,
+    provider?.serviceMode,
+    ...(CATEGORY_SEARCH_ALIASES[provider?.category] || []),
+    ...(subMap[provider?.category] || []),
+    ...providerOfferTexts(provider),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+const matchesFilterSearch = (provider, query, subMap = SUB_CATEGORY_MAP) => {
+  const tokens = normalizeFilterText(query).split(/\s+/).filter(Boolean);
+
+  if (tokens.length === 0) {
+    return true;
+  }
+
+  const blob = getProviderSearchBlob(provider, subMap);
+
+  return tokens.every((token) => blob.includes(token));
+};
+
+const providerMatchesParentCategory = (
+  provider,
+  category,
+  subMap = SUB_CATEGORY_MAP
+) => {
   const normalizedProviderCategory = normalizeFilterText(provider?.category);
   const normalizedCategory = normalizeFilterText(category);
 
-  // Normal case: the service has the correct parent category.
+  // Normal case: service/category data is already correct.
   if (normalizedProviderCategory === normalizedCategory) {
     return true;
   }
 
-  const children = SUB_CATEGORY_MAP[category] || [];
-
+  // Fallback: if a service clearly matches one of the parent's subcategories,
+  // include it when the parent checkbox/pill is selected.
+  const children = subMap[category] || [];
   if (children.length === 0) {
     return false;
   }
 
-  // Important:
-  // Selecting a parent such as Hospitality must also include every service
-  // whose saved sub_categories contains one of Hospitality's children.
-  if (
-    children.some((child) =>
-      providerMatchesSubCategory(provider, child)
+  const providerText = getProviderFilterText(provider);
+
+  return children.some((child) =>
+    getSubCategorySearchTerms(child).some((term) =>
+      term && providerText.includes(term)
     )
-  ) {
+  );
+};
+
+// Does the service itself talk about this subcategory?
+const providerMentionsSubCategory = (provider, subCategory) => {
+  const normalizedSub = normalizeFilterText(subCategory);
+
+  if (normalizeFilterText(provider?.subcategory) === normalizedSub) {
     return true;
   }
 
-  return false;
+  const providerText = getProviderFilterText(provider);
+
+  return getSubCategorySearchTerms(subCategory).some(
+    (term) => term && providerText.includes(term)
+  );
 };
 
 const CATEGORY_SEARCH_ALIASES = {
@@ -396,59 +547,116 @@ const CATEGORY_SEARCH_ALIASES = {
 };
 
 
-const getCategoryFromSearch = (value) => {
-  const normalizedValue =
-    String(value || "")
-      .trim()
-      .toLowerCase();
+const slugifyName = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, " ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 
-  if (!normalizedValue) {
+// Older / alternate URL slugs that can still arrive from links.
+const URL_CATEGORY_ALIASES = {
+  "beauty-wellness": "Beauty & Wellness",
+  "mehendi-bridal": "Mehendi & Bridal",
+  "mehndi-bridal": "Mehendi & Bridal",
+  "tailoring-fashion": "Tailoring & Fashion",
+  "food-catering": "Food & Catering",
+  "education": "Education & Tutoring",
+  "education-tutoring": "Education & Tutoring",
+  "yoga-fitness": "Yoga & Fitness",
+  "home-services": "Home Services",
+  "arts-crafts": "Arts & Crafts",
+  "hospitality": "Hospitality",
+  "others": "Others",
+};
+
+// Header dropdown -> /explore?category=<slug or name>
+// Matches by slug OR by name, so categories added from the Admin panel work.
+const findCategoryByParam = (param, categories) => {
+  const wanted = slugifyName(param);
+
+  if (!wanted) {
     return null;
   }
 
-  const categories = [
-    ...MAIN_CATEGORIES,
-    "Others",
-  ];
+  const found = categories.find(
+    (item) =>
+      slugifyName(item.name) === wanted ||
+      (item.slug && slugifyName(item.slug) === wanted)
+  );
+
+  return found?.name || URL_CATEGORY_ALIASES[wanted] || null;
+};
+
+// A search that is EXACTLY a category name (or one of its known aliases)
+// behaves like clicking that category.
+const findCategoryFromSearch = (value, categories) => {
+  const query = normalizeFilterText(value);
+
+  if (!query) {
+    return null;
+  }
+
+  const names = categories.map((item) => item.name);
+
+  const exact = names.find(
+    (name) =>
+      normalizeFilterText(name) === query ||
+      slugifyName(name) === slugifyName(query)
+  );
+
+  if (exact) {
+    return exact;
+  }
 
   return (
-    categories.find((category) => {
-      const normalizedCategory =
-        category.toLowerCase();
-
-      const aliases =
-        CATEGORY_SEARCH_ALIASES[
-          category
-        ] || [];
-
-      return (
-        normalizedCategory.includes(
-          normalizedValue
-        ) ||
-        normalizedValue.includes(
-          normalizedCategory
-        ) ||
-        aliases.some((alias) => {
-          const normalizedAlias =
-            String(alias)
-              .trim()
-              .toLowerCase();
-
-          return (
-            normalizedAlias.includes(
-              normalizedValue
-            ) ||
-            normalizedValue.includes(
-              normalizedAlias
-            )
-          );
-        })
-      );
-    }) || null
+    names.find((name) =>
+      (CATEGORY_SEARCH_ALIASES[name] || []).some(
+        (alias) => normalizeFilterText(alias) === query
+      )
+    ) || null
   );
 };
 
+// A search that is EXACTLY a subcategory name behaves like ticking
+// that subcategory in the Filters sidebar.
+const findSubCategoryFromSearch = (value, subMap) => {
+  const query = normalizeFilterText(value);
 
+  if (!query) {
+    return null;
+  }
+
+  for (const [parent, children] of Object.entries(subMap)) {
+    const child = children.find(
+      (item) => normalizeFilterText(item) === query
+    );
+
+    if (child) {
+      return { parent, child };
+    }
+  }
+
+  return null;
+};
+
+// Services a provider added through "Others -> Add category" live in the real
+// "Others" category. The category name they typed is shown next to it.
+const getCategoryLabel = (provider) => {
+  const category = String(provider?.category || "").trim();
+  const typed = String(provider?.service_name || "").trim();
+
+  if (
+    category.toLowerCase() === "others" &&
+    typed &&
+    typed.toLowerCase() !== "others"
+  ) {
+    return `${category} • ${typed}`;
+  }
+
+  return category;
+};
 
 // The Admin Dashboard stores approval in providers.status.
 // Explore reads the same provider records used by the Admin Dashboard and
@@ -573,10 +781,150 @@ function Explore() {
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
+  // Live search that lives inside the Filters sidebar.
+  // It filters the service cards on every keystroke.
+  const [filterSearch, setFilterSearch] = useState("");
+
   const [showSearchSuggestions, setShowSearchSuggestions] =
     useState(false);
 
   const [providers, setProviders] = useState([]);
+
+  // Categories are loaded from the Admin-managed categories API so newly
+  // created categories appear in Explore without adding manual buttons.
+  const [exploreCategories, setExploreCategories] = useState(
+    Object.entries(CATEGORY_MAP)
+      .filter(([id]) => Number(id) <= 10)
+      .map(([id, name]) => ({ id: Number(id), name }))
+  );
+
+  const [adminSubcategoryMap, setAdminSubcategoryMap] = useState(SUB_CATEGORY_MAP);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadAdminSubcategories = async () => {
+      try {
+        const [categoryResponse, subcategoryResponse] = await Promise.all([
+          api.get("/categories/"),
+          api.get("/subcategories/"),
+        ]);
+        const rawCategories = Array.isArray(categoryResponse.data) ? categoryResponse.data : [];
+        const rawSubcategories = Array.isArray(subcategoryResponse.data) ? subcategoryResponse.data : [];
+        const nameById = new Map(rawCategories.map((item) => [String(item.id), item.name]));
+        const grouped = {};
+        rawSubcategories.forEach((item) => {
+          const categoryName = nameById.get(String(item.category_id));
+          const name = String(item.name || "").trim();
+          if (!categoryName || !name) return;
+          if (!grouped[categoryName]) grouped[categoryName] = [];
+          if (!grouped[categoryName].some((existing) => existing.toLowerCase() === name.toLowerCase())) {
+            grouped[categoryName].push(name);
+          }
+        });
+        if (!cancelled) {
+          const merged = { ...SUB_CATEGORY_MAP };
+          Object.entries(grouped).forEach(([categoryName, names]) => {
+            const existing = merged[categoryName] || [];
+            const combined = [...existing, ...names];
+            merged[categoryName] = combined.filter((name, index, list) =>
+              list.findIndex((item) => item.toLowerCase() === name.toLowerCase()) === index
+            );
+          });
+          setAdminSubcategoryMap(merged);
+        }
+      } catch (error) {
+        console.error("Unable to load Explore subcategories:", error);
+      }
+    };
+    loadAdminSubcategories();
+    return () => { cancelled = true; };
+  }, []);
+
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await api.get("/categories/");
+        const payload = response.data?.data ?? response.data;
+        const categoryList = Array.isArray(payload)
+          ? payload
+          : payload?.items ?? payload?.results ?? payload?.categories ?? [];
+
+        if (!Array.isArray(categoryList)) return;
+
+        // Prefer category ID for identity, and category name as a fallback.
+        // This removes repeated API records without hiding newly added names.
+        const unique = new Map();
+        categoryList.forEach((category) => {
+          const name = String(
+            category?.name ?? category?.category_name ?? category?.title ?? ""
+          ).trim();
+          if (!name) return;
+          const id = category?.id ?? category?.category_id;
+          const key = id != null ? `id:${id}` : `name:${name.toLowerCase()}`;
+          if (!unique.has(key)) unique.set(key, { ...category, id: id ?? key, name });
+        });
+
+        const uniqueByName = new Map();
+        unique.forEach((category) => {
+          const nameKey = category.name.toLowerCase();
+          if (!uniqueByName.has(nameKey)) uniqueByName.set(nameKey, category);
+        });
+
+        if (uniqueByName.size > 0) {
+          setExploreCategories(Array.from(uniqueByName.values()));
+        }
+      } catch (error) {
+        console.error("Unable to load Explore categories:", error);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
+  // Same order is used by the category pills and the Filters sidebar.
+  const orderedCategories = moveOthersLast(exploreCategories);
+
+  // Mobile: left/right arrows for the horizontally scrolling category pills.
+  const categoryRowRef = useRef(null);
+  const [canScrollCatLeft, setCanScrollCatLeft] = useState(false);
+  const [canScrollCatRight, setCanScrollCatRight] = useState(false);
+
+  const updateCategoryArrows = () => {
+    const row = categoryRowRef.current;
+    if (!row) return;
+    setCanScrollCatLeft(row.scrollLeft > 4);
+    setCanScrollCatRight(
+      row.scrollLeft + row.clientWidth < row.scrollWidth - 4
+    );
+  };
+
+  const scrollCategoryRow = (direction) => {
+    const row = categoryRowRef.current;
+    if (!row) return;
+    row.scrollBy({
+      left: direction * Math.max(row.clientWidth * 0.7, 120),
+      behavior: "smooth",
+    });
+  };
+
+  useEffect(() => {
+    updateCategoryArrows();
+    window.addEventListener("resize", updateCategoryArrows);
+    return () =>
+      window.removeEventListener("resize", updateCategoryArrows);
+  }, [exploreCategories]);
+
+  // "Others" = services whose category is "Others" or is not one of the
+  // categories listed in Explore. A category added manually (and saved in
+  // the database) has its own pill, so it must NOT also fall under "Others".
+  const isOthersProvider = (provider) => {
+    const name = String(provider?.category || "").trim().toLowerCase();
+    if (name === "others") return true;
+    return !exploreCategories.some(
+      (item) => String(item.name || "").trim().toLowerCase() === name
+    );
+  };
 
   const [providersLoading, setProvidersLoading] =
     useState(true);
@@ -594,16 +942,19 @@ function Explore() {
 
   // Build the location dropdown from the real provider/service cards.
   // This prevents newly added cities from being missing from the filter.
-  const availableLocations = Array.from(
-    new Set(
-      providers
-        .map((provider) =>
-          provider.city?.trim()
-        )
-        .filter(Boolean)
-    )
-  ).sort((a, b) =>
-    a.localeCompare(b)
+  // Spelling variants ("hy", "hyd", "Hyderbad", "Hyderabad") are grouped
+  // into a single entry.
+  const cityIndex = buildCityIndex(
+    providers.map((provider) => provider.city)
+  );
+
+  const getCityKey = (city) => {
+    const normalized = normalizeCityName(city);
+    return cityIndex.keyMap.get(normalized) || normalized;
+  };
+
+  const availableLocations = [...cityIndex.displayByKey.values()].sort(
+    (a, b) => a.localeCompare(b)
   );
 
   // Close the custom location list when clicking anywhere outside it.
@@ -647,8 +998,8 @@ function Explore() {
         provider.name,
         provider.full_name,
         provider.title,
+        provider.service_name,
         provider.category,
-        ...getProviderSubCategories(provider),
         ...(provider.offers || []).flatMap((offer) => [
           offer?.offer_name,
           offer?.title,
@@ -663,6 +1014,24 @@ function Explore() {
         }
       });
     });
+
+    // Categories and subcategories are suggested too, exactly like the
+    // Header search, so both search bars offer the same words.
+    exploreCategories.forEach((category) => {
+      const name = String(category?.name || "").trim();
+      if (name && name.toLowerCase().includes(query)) {
+        suggestions.push(name);
+      }
+    });
+
+    Object.values(adminSubcategoryMap)
+      .flat()
+      .forEach((name) => {
+        const label = String(name || "").trim();
+        if (label && label.toLowerCase().includes(query)) {
+          suggestions.push(label);
+        }
+      });
 
     return [...new Map(
       suggestions.map((item) => [item.toLowerCase(), item])
@@ -945,6 +1314,19 @@ function Explore() {
                     service.service_mode ??
                     null,
 
+                  // For services added under "Others" this is the category
+                  // name the provider typed while registering.
+                  service_name:
+                    service.service_name ??
+                    null,
+
+                  subcategory:
+                    service.subcategory_name ??
+                    service.sub_category_name ??
+                    (typeof service.subcategory === "string"
+                      ? service.subcategory
+                      : null),
+
                   title:
                     service.custom_service_title ||
                     service.service_name ||
@@ -979,22 +1361,20 @@ function Explore() {
                     null,
 
                   category:
+                    exploreCategories.find(
+                      (item) =>
+                        String(item.id) ===
+                        String(
+                          service.category_id ||
+                            provider.category_id ||
+                            ""
+                        )
+                    )?.name ||
                     CATEGORY_MAP[
                       service.category_id ||
                         provider.category_id
                     ] ||
                     "Uncategorized",
-
-                  // Keep the real service subcategories on the Explore card.
-                  // This is what powers exact Hospitality -> child filtering.
-                  sub_categories:
-                    normalizeSubCategoryList(
-                      service.sub_categories ??
-                      service.subcategories ??
-                      service.sub_category ??
-                      service.subcategory ??
-                      []
-                    ),
 
                   image:
                     service.service_profile_image ||
@@ -1071,6 +1451,24 @@ function Explore() {
   );
 
 
+  // Mobile (<= 768px) always shows the grid card layout.
+  // The grid/list toggle is hidden there, so a "list" choice made on
+  // desktop must never leak into the mobile view.
+  const [isMobileView, setIsMobileView] = useState(
+    typeof window !== "undefined" && window.innerWidth <= 768
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 768px)");
+    const syncMobileView = () => setIsMobileView(media.matches);
+    syncMobileView();
+    media.addEventListener("change", syncMobileView);
+    return () => media.removeEventListener("change", syncMobileView);
+  }, []);
+
+  const effectiveViewMode = isMobileView ? "grid" : viewMode;
+
+
   const [
     activeCategory,
     setActiveCategory
@@ -1127,6 +1525,36 @@ function Explore() {
   // Share menu state for Explore service cards.
   const [openShareId, setOpenShareId] = useState(null);
   const [copiedShareId, setCopiedShareId] = useState(null);
+
+  // Close the share menu when the user taps/clicks anywhere outside it
+  // (or presses Escape). Tapping the share button again still toggles it.
+  useEffect(() => {
+    if (openShareId === null) return undefined;
+
+    const handleOutsideShareClick = (event) => {
+      if (
+        event.target.closest &&
+        event.target.closest(".share-menu, .share-btn, .list-share-btn")
+      ) {
+        return;
+      }
+      setOpenShareId(null);
+    };
+
+    const handleShareEscape = (event) => {
+      if (event.key === "Escape") setOpenShareId(null);
+    };
+
+    document.addEventListener("mousedown", handleOutsideShareClick);
+    document.addEventListener("touchstart", handleOutsideShareClick);
+    document.addEventListener("keydown", handleShareEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideShareClick);
+      document.removeEventListener("touchstart", handleOutsideShareClick);
+      document.removeEventListener("keydown", handleShareEscape);
+    };
+  }, [openShareId]);
 
   // Service details popup opened from the eye icon on each card.
   const [selectedViewProvider, setSelectedViewProvider] = useState(null);
@@ -1267,227 +1695,161 @@ function Explore() {
   }, []);
 
 
-  const categoryMap = {
-
-    "beauty-wellness":
-      "Beauty & Wellness",
-
-    "mehendi-bridal":
-      "Mehendi & Bridal",
-
-    "tailoring-fashion":
-      "Tailoring & Fashion",
-
-    "food-catering":
-      "Food & Catering",
-
-    "education":
-      "Education & Tutoring",
-
-    "yoga-fitness":
-      "Yoga & Fitness",
-
-    "home-services":
-      "Home Services",
-
-    "arts-crafts":
-      "Arts & Crafts",
-
-    "hospitality":
-      "Hospitality",
-
-    "others":
-      "Others",
+  // ============================================================
+  // ONE PLACE THAT DECIDES WHAT THE USER SEES
+  // Header "Explore" dropdown, Header search bar, Explore search bar,
+  // category pills and the Filters sidebar ALL end up in the same state
+  // (activeCategory / selectedCategories / selectedSubCategories /
+  // searchTerm) and use the same filtering code below, so the same
+  // choice always shows the same service cards.
+  // ============================================================
+  const resetBrowseFilters = () => {
+    setSearchInput("");
+    setSearchTerm("");
+    setFilterSearch("");
+    setSelectedLocation("All");
+    setActiveCategory("All");
+    setSelectedCategories([]);
+    setSelectedSubCategories([]);
+    setSelectedRating(0);
+    setSelectedPrice("all");
+    setSelectedMinPrice(PRICE_SLIDER_MIN);
+    setSelectedMaxPrice(PRICE_SLIDER_MAX);
+    setSelectedBadges([]);
+    setAppliedFilters({
+      price: "all",
+      priceRange: [PRICE_SLIDER_MIN, PRICE_SLIDER_MAX],
+      badges: [],
+    });
+    setSortBy("topRated");
+    setCurrentPage(1);
   };
 
+  // Category pills and sidebar category checkboxes both call this,
+  // so the pill row and the sidebar always stay in sync.
+  const syncCategorySelection = (list) => {
+    setSelectedCategories(list);
+    setActiveCategory(list.length === 1 ? list[0] : "All");
+    setSearchInput("");
+    setSearchTerm("");
+    setCurrentPage(1);
+  };
 
-  useEffect(() => {
+  const scrollToTarget = (element, offset) => {
+    if (!element) return;
 
-    const category =
-      searchParams.get(
-        "category"
-      );
+    const top =
+      element.getBoundingClientRect().top + window.pageYOffset - offset;
 
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  };
 
-    if (
-      category &&
-      categoryMap[
-        category
-      ]
-    ) {
+  // Applies a search the same way no matter where it was typed.
+  //  - exact category name  -> same as clicking that category pill
+  //  - exact subcategory    -> same as ticking it in the sidebar
+  //  - anything else        -> text search over service/provider/category/
+  //                            subcategory/city/offers
+  const applySearchQuery = (rawValue) => {
+    const value = String(rawValue ?? "").trim();
 
-      setActiveCategory(
-        categoryMap[
-          category
-        ]
-      );
+    resetBrowseFilters();
+    setShowSearchSuggestions(false);
 
-
-      setTimeout(
-        () => {
-
-          const element =
-            document.getElementById(
-              "category-pills"
-            );
-
-
-          if (element) {
-
-            const navbarHeight =
-              120;
-
-
-            const y =
-              element
-                .getBoundingClientRect()
-                .top +
-              window.pageYOffset -
-              navbarHeight;
-
-
-            window.scrollTo({
-              top: y,
-              behavior:
-                "smooth",
-            });
-
-          }},
-        300
-      );
+    if (!value) {
+      return "all";
     }
 
-  }, [
-    searchParams
-  ]);
+    setSearchInput(value);
 
+    const matchedCategory = findCategoryFromSearch(value, exploreCategories);
 
-  // ============================================================
-  // GLOBAL HEADER SEARCH
-  // ============================================================
-  // Header sends service/provider/category/offer/location searches as:
-  // /explore?search=<value>
-  //
-  // Read that value here so a search submitted from ANY page immediately
-  // filters the real Explore service cards.
+    if (matchedCategory) {
+      setActiveCategory(matchedCategory);
+      setSelectedCategories([matchedCategory]);
+      return "category";
+    }
+
+    const matchedSub = findSubCategoryFromSearch(value, adminSubcategoryMap);
+
+    if (matchedSub) {
+      setSelectedSubCategories([matchedSub.child]);
+      setOpenSubCategoryGroups((previous) => ({
+        ...previous,
+        [matchedSub.parent]: true,
+      }));
+      return "category";
+    }
+
+    setSearchTerm(value);
+    return "text";
+  };
+
+  // Remember which navigation was already applied, so categories loading
+  // a moment later do not wipe filters the user picked afterwards.
+  const appliedUrlKeyRef = useRef(null);
+
   useEffect(() => {
-    const globalSearchValue =
-      String(
-        searchParams.get("search") || ""
-      ).trim();
+    const categoryParam = String(searchParams.get("category") || "").trim();
+    const searchParam = String(searchParams.get("search") || "").trim();
 
-    if (!globalSearchValue) {
+    if (!categoryParam && !searchParam) {
       return;
     }
 
-    const matchedCategory =
-      getCategoryFromSearch(
-        globalSearchValue
-      );
+    // location.key changes on EVERY navigation, so choosing the same
+    // category / search again from the Header still re-applies it.
+    const urlKey = `${location.key}|${location.search}`;
 
-    // A new global search should not remain trapped inside filters selected
-    // during an earlier Explore visit.
-    setSearchInput(
-      globalSearchValue
-    );
-
-    setSelectedLocation(
-      "All"
-    );
-
-    setSelectedCategories(
-      []
-    );
-
-    setSelectedRating(null);
-
-    setSelectedPrice(
-      "all"
-    );
-
-    setSelectedMinPrice(
-      PRICE_SLIDER_MIN
-    );
-
-    setSelectedMaxPrice(
-      PRICE_SLIDER_MAX
-    );
-
-    setSelectedBadges(
-      []
-    );
-
-    setAppliedFilters({
-      price: "all",
-      priceRange: [
-        PRICE_SLIDER_MIN,
-        PRICE_SLIDER_MAX,
-      ],
-      badges: [],
-    });
-
-    setSortBy(
-      "topRated"
-    );
-
-    setCurrentPage(
-      1
-    );
-
-    if (matchedCategory) {
-      // Example: "Mehendi", "Beauty", "Yoga", "Home Services".
-      // Activate the corresponding category and show its service cards.
-      setActiveCategory(
-        matchedCategory
-      );
-
-      setSearchTerm(
-        ""
-      );
-    } else {
-      // Provider name, exact service title, offer/package or city search.
-      setActiveCategory(
-        "All"
-      );
-
-      setSearchTerm(
-        globalSearchValue
-      );
+    if (appliedUrlKeyRef.current === urlKey) {
+      return;
     }
 
-    // Move the visitor directly to the matching service-card area after the
-    // route/search state has updated.
-    window.setTimeout(
-      () => {
-        const targetSection =
-          serviceResultsRef.current;
+    // ---------- Header "Explore" dropdown ----------
+    if (categoryParam) {
+      const resolvedCategory = findCategoryByParam(
+        categoryParam,
+        exploreCategories
+      );
 
-        if (!targetSection) {
-          return;
-        }
+      // Categories may still be loading - this effect runs again when
+      // they arrive.
+      if (!resolvedCategory) {
+        return;
+      }
 
-        const navbarHeight =
-          120;
+      appliedUrlKeyRef.current = urlKey;
 
-        const scrollTop =
-          targetSection
-            .getBoundingClientRect()
-            .top +
-          window.pageYOffset -
-          navbarHeight;
+      resetBrowseFilters();
+      setActiveCategory(resolvedCategory);
+      setSelectedCategories([resolvedCategory]);
 
-        window.scrollTo({
-          top: Math.max(
-            0,
-            scrollTop
-          ),
-          behavior: "smooth",
-        });
-      },
-      120
-    );
+      // Keep the category pills fully below the fixed site navbar.
+      window.setTimeout(() => {
+        scrollToTarget(categorySectionRef.current, 165);
+      }, 300);
+
+      return;
+    }
+
+    // ---------- Header search bar ----------
+    appliedUrlKeyRef.current = urlKey;
+
+    const mode = applySearchQuery(searchParam);
+
+    window.setTimeout(() => {
+      scrollToTarget(
+        mode === "category"
+          ? categorySectionRef.current
+          : serviceResultsRef.current,
+        mode === "category" ? 165 : 120
+      );
+    }, 300);
   }, [
-    searchParams
+    location.key,
+    location.search,
+    searchParams,
+    exploreCategories,
+    adminSubcategoryMap,
   ]);
 
 
@@ -1495,11 +1857,11 @@ function Explore() {
     openSections,
     setOpenSections
   ] = useState({
-    category: true,
-    subCategories: true,
-    rating: true,
-    price: true,
-    providerStatus: true,
+    category: false,
+    subCategories: false,
+    rating: false,
+    price: false,
+    providerStatus: false,
   });
 
 
@@ -1517,6 +1879,52 @@ function Explore() {
       );
 
     };
+
+
+  // ============================================================
+  // MOBILE FILTER DRAWER (<= 768px only)
+  // The ☰ icon (after the Price chip) opens the filters as a full-screen
+  // drawer. Every section is opened (expanded) when the drawer opens.
+  // Desktop keeps the normal left sidebar and is not affected.
+  // ============================================================
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
+  // "all" = full sidebar (☰ icon)
+  // "category" | "rating" | "price" = slide-up sheet with only that section
+  const [mobileFilterMode, setMobileFilterMode] = useState("all");
+
+  const openMobileFilters = (mode = "all") => {
+    setMobileFilterMode(mode);
+    setOpenSections({
+      category: true,
+      subCategories: true,
+      rating: true,
+      price: true,
+      providerStatus: true,
+    });
+    setMobileFilterOpen(true);
+  };
+
+  const closeMobileFilters = () => setMobileFilterOpen(false);
+
+  // Lock page scroll behind the drawer and close it if the screen is
+  // resized to desktop width.
+  useEffect(() => {
+    document.body.style.overflow = mobileFilterOpen ? "hidden" : "";
+
+    const handleResize = () => {
+      if (window.innerWidth > 768) {
+        setMobileFilterOpen(false);
+      }
+    };
+
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [mobileFilterOpen]);
 
 
   // Add/remove a service from the logged-in USER'S database favorites.
@@ -1611,6 +2019,9 @@ function Explore() {
 
               service_id:
                 serviceId,
+
+                  image:
+        provider.image,
             },
           ]
         );
@@ -1628,16 +2039,14 @@ function Explore() {
         } else {
 
           const response =
-            await api.post(
-              "/favorites/",
-              {
-                user_id:
-                  userId,
-
-                service_id:
-                  serviceId,
-              }
-            );
+          await api.post(
+  "/favorites/",
+  {
+    user_id: userId,
+    service_id: serviceId,
+    image: provider.image,
+  }
+);
 
 
           const savedFavorite =
@@ -1790,6 +2199,9 @@ function Explore() {
       "_blank",
       "noopener,noreferrer"
     );
+
+    // Share done - close the menu.
+    setOpenShareId(null);
   };
 
 
@@ -1805,11 +2217,8 @@ function Explore() {
   const handleCategoryChange =
     (category) => {
 
-      const isAlreadySelected =
-        selectedCategories.includes(category);
-
-      if (isAlreadySelected) {
-        setSelectedCategories(
+      if (selectedCategories.includes(category)) {
+        syncCategorySelection(
           selectedCategories.filter(
             (item) => item !== category
           )
@@ -1821,7 +2230,7 @@ function Explore() {
       // Example: selecting Hospitality must show ALL Hospitality services,
       // not only an Elderly Care subcategory that may have been selected before.
       const childSubCategories =
-        SUB_CATEGORY_MAP[category] || [];
+        adminSubcategoryMap[category] || [];
 
       setSelectedSubCategories((previous) =>
         previous.filter(
@@ -1829,16 +2238,10 @@ function Explore() {
         )
       );
 
-      setSelectedCategories((previous) => [
-        ...previous.filter((item) => item !== category),
+      syncCategorySelection([
+        ...selectedCategories,
         category,
       ]);
-
-      // Sidebar category filtering should work across the full Explore list.
-      setActiveCategory("All");
-      setSearchInput("");
-      setSearchTerm("");
-      setCurrentPage(1);
     };
 
 
@@ -1847,44 +2250,34 @@ function Explore() {
 
       // Find the parent category of this subcategory.
       const parentCategory =
-        Object.entries(SUB_CATEGORY_MAP).find(
+        Object.entries(adminSubcategoryMap).find(
           ([, children]) => children.includes(subCategory)
         )?.[0] || null;
 
       // Choosing a child means the user wants a narrower result.
       // Therefore remove its parent category selection first.
-      if (parentCategory) {
-        setSelectedCategories((previous) =>
-          previous.filter(
-            (item) => item !== parentCategory
-          )
-        );
-      }
+      const remainingCategories =
+        parentCategory
+          ? selectedCategories.filter(
+              (item) => item !== parentCategory
+            )
+          : selectedCategories;
 
-      if (
-        selectedSubCategories.includes(
-          subCategory
-        )
-      ) {
+      setSelectedCategories(remainingCategories);
 
-        setSelectedSubCategories(
-          selectedSubCategories.filter(
-            (item) =>
-              item !==
-              subCategory
-          )
-        );
+      setSelectedSubCategories(
+        selectedSubCategories.includes(subCategory)
+          ? selectedSubCategories.filter(
+              (item) => item !== subCategory
+            )
+          : [...selectedSubCategories, subCategory]
+      );
 
-      } else {
-
-        setSelectedSubCategories([
-          ...selectedSubCategories,
-          subCategory,
-        ]);
-
-      }
-
-      setActiveCategory("All");
+      setActiveCategory(
+        remainingCategories.length === 1
+          ? remainingCategories[0]
+          : "All"
+      );
       setSearchInput("");
       setSearchTerm("");
       setCurrentPage(1);
@@ -1918,6 +2311,7 @@ function Explore() {
 
       setSearchInput("");
       setSearchTerm("");
+      setFilterSearch("");
 
       setSelectedLocation(
         "All"
@@ -2027,295 +2421,149 @@ function Explore() {
 
 
   // FILTERED + SORTED DATA
-  const filteredProviders =
-    providers
-
-      .filter(
-        (provider) => {
-
-          const normalizedSearch =
-            searchTerm
-              .trim()
-              .toLowerCase();
-
-
-          const searchableValues =[
-              provider.name,
-
-              provider.full_name,
-
-              provider.title,
-
-              provider.category,
-
-              provider.city,
-
-              provider.bio,
-
-              provider.service_description,
-
-              ...getProviderSubCategories(provider),
-
-              ...(CATEGORY_SEARCH_ALIASES[
-                provider.category
-              ] || []),
-
-              ...(
-                provider.offers ||
-                []
-              ).map(
-                (offer) =>
-                  offer.offer_name
-              ),
-            ]
-
-              .filter(
-                Boolean
-              )
-
-              .map(
-                (value) =>
-                  String(
-                    value
-                  ).toLowerCase()
-              );
-
-
-          const searchMatch =
-            normalizedSearch ===
-              "" ||
-
-            searchableValues.some(
-              (value) =>
-                value.includes(
-                  normalizedSearch
-                )
-            );
-
-
-          const locationMatch =
-            selectedLocation ===
-              "All" ||
-
-            String(
-              provider.city ||
-                ""
-            )
-              .trim()
-              .toLowerCase() ===
-
-              selectedLocation
-                .trim()
-                .toLowerCase();
-
-
-          let categoryMatch =
-            true;
-
-
-          if (
-            activeCategory !==
-            "All"
-          ) {
-
-            if (
-              activeCategory ===
-              "Others"
-            ) {
-
-              categoryMatch =
-                !MAIN_CATEGORIES.includes(
-                  provider.category
-                );
-
-            } else {
-
-              categoryMatch =
-                providerMatchesParentCategory(
-                  provider,
-                  activeCategory
-                );
-
-            }
-          }
-
-
-          if (
-            selectedCategories.length >
-            0
-          ) {
-
-            categoryMatch =
-              categoryMatch &&
-
-              selectedCategories.some(
-                (cat) => {
-
-                  if (
-                    cat ===
-                    "Others"
-                  ) {
-
-                    return !MAIN_CATEGORIES.includes(
-                      provider.category
-                    );
-
-                  }
-
-                  return providerMatchesParentCategory(
-                    provider,
-                    cat
-                  );
-
-                }
-              );
-          }
-
-
-          let subCategoryMatch =
-            true;
-
-          if (
-            selectedSubCategories.length >
-            0
-          ) {
-
-            subCategoryMatch =
-              selectedSubCategories.some(
-                (subCat) =>
-                  providerMatchesSubCategory(
-                    provider,
-                    subCat
-                  )
-              );
-          }
-
-
-          const ratingMatch =
-            Number(
-              provider.rating ||
-                0
-            ) >=
-            selectedRating;
-
-
-          const providerPrice =
-            provider.price != null
-              ? Number(provider.price)
-              : null;
-
-          const [appliedMinPrice, appliedMaxPrice] =
-            appliedFilters.priceRange || [
-              PRICE_SLIDER_MIN,
-              PRICE_SLIDER_MAX,
-            ];
-
-          const sliderPriceMatch =
-            providerPrice != null &&
-            providerPrice >= appliedMinPrice &&
-            providerPrice <= appliedMaxPrice;
-
-          const priceMatch =
-            providerPrice != null &&
-            sliderPriceMatch &&
-            (
-              appliedFilters.price === "all" ||
-              (
-                appliedFilters.price === "0-499" &&
-                providerPrice <= 499
-              ) ||
-              (
-                appliedFilters.price === "500-999" &&
-                providerPrice >= 500 &&
-                providerPrice <= 999
-              ) ||
-              (
-                appliedFilters.price === "1000-1999" &&
-                providerPrice >= 1000
-              ) ||
-              (
-                appliedFilters.price === "2000-2999" &&
-                providerPrice >= 2000
-              ) ||
-              (
-                appliedFilters.price === "3000+" &&
-                providerPrice >= 3000
-              )
-            );
-
-
-          const providerBadge =
-            getProviderBadge(
-              provider
-            ).text;
-
-
-          const badgeMatch =
-            selectedBadges.length === 0 ||
-            selectedBadges.includes(
-              providerBadge
-            );
-
-
-          const cardIsAvailable =
-            provider.availability
-              ? isAvailableToday(provider)
-              : provider.available === true;
-
-
-          return (
-            searchMatch &&
-            locationMatch &&
-            categoryMatch &&
-            subCategoryMatch &&
-            ratingMatch &&
-            priceMatch &&
-            badgeMatch &&
-            cardIsAvailable
-          );
-
-        }
-      )
-
-      .sort(
-        (a, b) => {
-
-          if (
-            sortBy ===
-            "topRated"
-          ) {
-            return (
-              b.rating -
-              a.rating
-            );
-          }
-
-
-          if (
-            sortBy ===
-            "priceLow"
-          ) {
-            return (
-              a.price -
-              b.price
-            );
-          }
-
-
-          if (
-            sortBy ===
-            "priceHigh"
-          ) {
-            return (
-              b.price -
-              a.price
-            );
-          }
-
-
-          return 0;
-        }
+  // Every entry point (Header dropdown, Header search, Explore search,
+  // category pills, sidebar) is filtered by this ONE pipeline.
+  const providerInCategory = (provider, categoryName) =>
+    categoryName === "Others"
+      ? isOthersProvider(provider)
+      : providerMatchesParentCategory(
+          provider,
+          categoryName,
+          adminSubcategoryMap
+        );
+
+  const parentCategoryOfSub = (subCategory) =>
+    Object.entries(adminSubcategoryMap).find(([, children]) =>
+      children.includes(subCategory)
+    )?.[0] || null;
+
+  // If NO service mentions a selected subcategory, fall back to the
+  // services of its parent category instead of showing an empty page.
+  const subCategoryHasMentions = {};
+  selectedSubCategories.forEach((subCategory) => {
+    subCategoryHasMentions[subCategory] = providers.some((provider) =>
+      providerMentionsSubCategory(provider, subCategory)
+    );
+  });
+
+  const providerMatchesSubCategory = (provider, subCategory) => {
+    if (providerMentionsSubCategory(provider, subCategory)) {
+      return true;
+    }
+
+    if (subCategoryHasMentions[subCategory]) {
+      return false;
+    }
+
+    const parent = parentCategoryOfSub(subCategory);
+
+    return parent ? providerInCategory(provider, parent) : false;
+  };
+
+  const [appliedMinPrice, appliedMaxPrice] =
+    appliedFilters.priceRange || [PRICE_SLIDER_MIN, PRICE_SLIDER_MAX];
+
+  const priceFilterActive =
+    appliedMinPrice > PRICE_SLIDER_MIN ||
+    appliedMaxPrice < PRICE_SLIDER_MAX;
+
+  const filteredProviders = providers
+    .filter((provider) => {
+      // Search bar text (header search + Explore search bar)
+      const searchMatch = matchesFilterSearch(
+        provider,
+        searchTerm,
+        adminSubcategoryMap
       );
+
+      // Sidebar live search
+      const filterSearchMatch = matchesFilterSearch(
+        provider,
+        filterSearch,
+        adminSubcategoryMap
+      );
+
+      const locationMatch =
+        selectedLocation === "All" ||
+        getCityKey(provider.city) === getCityKey(selectedLocation);
+
+      // Category pill
+      const pillMatch =
+        activeCategory === "All" ||
+        providerInCategory(provider, activeCategory);
+
+      // Sidebar categories + subcategories behave as ONE group:
+      // a service shows if it matches ANY ticked category or subcategory.
+      const hasCategorySelection = selectedCategories.length > 0;
+      const hasSubCategorySelection = selectedSubCategories.length > 0;
+
+      const categoryGroupMatch =
+        !hasCategorySelection && !hasSubCategorySelection
+          ? true
+          : (hasCategorySelection &&
+              selectedCategories.some((cat) =>
+                providerInCategory(provider, cat)
+              )) ||
+            (hasSubCategorySelection &&
+              selectedSubCategories.some((subCat) =>
+                providerMatchesSubCategory(provider, subCat)
+              ));
+
+      const ratingMatch =
+        Number(provider.rating || 0) >= Number(selectedRating || 0);
+
+      // Services without an offer have no price yet. They must still
+      // appear unless the user actually narrowed the price range.
+      const providerPrice =
+        provider.price != null ? Number(provider.price) : null;
+
+      const priceMatch =
+        !priceFilterActive ||
+        (providerPrice != null &&
+          providerPrice >= appliedMinPrice &&
+          providerPrice <= appliedMaxPrice);
+
+      const badgeMatch =
+        selectedBadges.length === 0 ||
+        selectedBadges.includes(getProviderBadge(provider).text);
+
+      const cardIsAvailable = provider.availability
+        ? isAvailableToday(provider)
+        : provider.available === true;
+
+      return (
+        searchMatch &&
+        filterSearchMatch &&
+        locationMatch &&
+        pillMatch &&
+        categoryGroupMatch &&
+        ratingMatch &&
+        priceMatch &&
+        badgeMatch &&
+        cardIsAvailable
+      );
+    })
+    .sort((a, b) => {
+      if (sortBy === "topRated") {
+        return b.rating - a.rating;
+      }
+
+      // Services without a price always go to the end.
+      const priceA = a.price != null ? a.price : Infinity;
+      const priceB = b.price != null ? b.price : Infinity;
+
+      if (sortBy === "priceLow") {
+        return priceA - priceB;
+      }
+
+      if (sortBy === "priceHigh") {
+        const highA = a.price != null ? a.price : -Infinity;
+        const highB = b.price != null ? b.price : -Infinity;
+        return highB - highA;
+      }
+
+      return 0;
+    });
 
 
   useEffect(() => {
@@ -2326,6 +2574,7 @@ function Explore() {
 
   }, [
     searchTerm,
+    filterSearch,
     selectedLocation,
     activeCategory,
     selectedCategories,
@@ -2359,84 +2608,42 @@ function Explore() {
     );
 
 
+  // Small badge on the ☰ icon showing how many filters are active.
+  const mobileActiveFilterCount =
+    selectedCategories.length +
+    selectedSubCategories.length +
+    selectedBadges.length +
+    (selectedRating ? 1 : 0) +
+    (appliedFilters.price !== "all" ||
+    appliedFilters.priceRange[0] !== PRICE_SLIDER_MIN ||
+    appliedFilters.priceRange[1] !== PRICE_SLIDER_MAX
+      ? 1
+      : 0);
+
+
   const handleSearchSubmit = (
-    selectedValue = searchInput
+    selectedValue
   ) => {
+    // The Search button passes a click event, so accept text only.
     const submittedSearch =
-      selectedValue.trim();
+      typeof selectedValue === "string"
+        ? selectedValue
+        : searchInput;
 
-    setSearchInput(submittedSearch);
-    setShowSearchSuggestions(false);
-
-    const matchedCategory =
-      getCategoryFromSearch(
+    const mode =
+      applySearchQuery(
         submittedSearch
       );
 
-    // Search should never remain trapped inside a previously selected
-    // category/sidebar category filter.
-    setSelectedCategories(
-      []
-    );
-
-    if (matchedCategory) {
-      // Category search:
-      // activate the matching category pill and let that category
-      // decide which service cards are shown.
-      setActiveCategory(
-        matchedCategory
-      );
-
-      setSearchTerm(
-        ""
-      );
-    } else {
-      // Provider/service/location/offer search:
-      // search across every category.
-      setActiveCategory(
-        "All"
-      );
-
-      setSearchTerm(
-        submittedSearch
-      );
-    }
-
-    setCurrentPage(
-      1
-    );
-
-    // For a category search, show the selected category pill and the
-    // service cards directly below it. For a normal text search, move
-    // straight to the results.
     setTimeout(() => {
-      const targetSection =
-        matchedCategory
+      scrollToTarget(
+        mode === "category"
           ? categorySectionRef.current
-          : serviceResultsRef.current;
-
-      if (!targetSection) {
-        return;
-      }
-
-      const navbarHeight =
-        120;
-
-      const scrollTop =
-        targetSection
-          .getBoundingClientRect()
-          .top +
-        window.pageYOffset -
-        navbarHeight;
-
-      window.scrollTo({
-        top: Math.max(
-          0,
-          scrollTop
-        ),
-        behavior:
-          "smooth",
-      });
+          : serviceResultsRef.current,
+        mode === "category"
+          ? 165
+          : 120
+      );
     }, 80);
   };
 
@@ -2468,6 +2675,20 @@ function Explore() {
         });
       }, 80);
     };
+
+
+  // A pill is highlighted when it is the active pill, ticked in the sidebar,
+  // or owns a ticked subcategory - so pills and sidebar always agree.
+  const isPillActive = (categoryName) =>
+    activeCategory === categoryName ||
+    selectedCategories.includes(categoryName) ||
+    selectedSubCategories.some((subCategory) =>
+      (adminSubcategoryMap[categoryName] || []).includes(subCategory)
+    );
+
+  const anyPillActive = orderedCategories.some((category) =>
+    isPillActive(category.name)
+  );
 
 
   return (
@@ -2528,8 +2749,8 @@ function Explore() {
           </div>
           <button
             type="button"
-            onClick={
-              handleSearchSubmit
+            onClick={() =>
+              handleSearchSubmit()
             }
             aria-label="Search services"
             style={{
@@ -2693,37 +2914,45 @@ function Explore() {
           className="categories-container"
         >
 
-          <section className="category-row">
+          {canScrollCatLeft && (
+            <button
+              type="button"
+              className="category-scroll-arrow category-scroll-left"
+              aria-label="Scroll categories left"
+              onClick={() => scrollCategoryRow(-1)}
+            >
+              <FaChevronDown />
+            </button>
+          )}
+
+          {canScrollCatRight && (
+            <button
+              type="button"
+              className="category-scroll-arrow category-scroll-right"
+              aria-label="Scroll categories right"
+              onClick={() => scrollCategoryRow(1)}
+            >
+              <FaChevronDown />
+            </button>
+          )}
+
+          <section
+            className="category-row"
+            ref={categoryRowRef}
+            onScroll={updateCategoryArrows}
+          >
 
             <button
               className={`category-pill ${
-                activeCategory ===
-                "All"
+                !anyPillActive
                   ? "active"
                   : ""
               }`}
               onClick={() => {
-                setActiveCategory(
-                  "All"
-                );
-
-                // Clear any previous search/category selection so
-                // All Categories can show every active service card.
-                setSelectedCategories(
-                  []
-                );
-
-                setSearchInput(
-                  ""
-                );
-
-                setSearchTerm(
-                  ""
-                );
-
-                setCurrentPage(
-                  1
-                );
+                // Clears category + subcategory + search so
+                // All Categories shows every available service card.
+                setSelectedSubCategories([]);
+                syncCategorySelection([]);
               }}
             >
               <FaThLarge />
@@ -2731,244 +2960,35 @@ function Explore() {
             </button>
 
 
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Beauty & Wellness"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Beauty & Wellness"
-                    ? "All"
-                    : "Beauty & Wellness"
+            {orderedCategories
+              .filter((category, index, list) =>
+                list.findIndex(
+                  (item) =>
+                    String(item.name || "").trim().toLowerCase() ===
+                    String(category.name || "").trim().toLowerCase()
+                ) === index
+              )
+              .map((category) => {
+                // Icon is chosen automatically from the category name,
+                // so newly added categories get a matching icon too.
+                const CategoryIcon = getCategoryIcon(category.name);
+
+                return (
+                  <button
+                    key={category.id ?? category.name}
+                    className={`category-pill ${
+                      isPillActive(category.name) ? "active" : ""
+                    }`}
+                    onClick={() => {
+                      setSelectedSubCategories([]);
+                      syncCategorySelection([category.name]);
+                    }}
+                  >
+                    <CategoryIcon />
+                    {category.name}
+                  </button>
                 );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaSpa />
-              Beauty & Wellness
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Mehendi & Bridal"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Mehendi & Bridal"
-                    ? "All"
-                    : "Mehendi & Bridal"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaPaintBrush />
-              Mehendi & Bridal
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Tailoring & Fashion"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Tailoring & Fashion"
-                    ? "All"
-                    : "Tailoring & Fashion"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaTshirt />
-              Tailoring & Fashion
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Food & Catering"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Food & Catering"
-                    ? "All"
-                    : "Food & Catering"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaUtensils />
-              Food & Catering
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Education & Tutoring"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Education & Tutoring"
-                    ? "All"
-                    : "Education & Tutoring"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaBook />
-              Education & Tutoring
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Yoga & Fitness"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Yoga & Fitness"
-                    ? "All"
-                    : "Yoga & Fitness"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaDumbbell />
-              Yoga & Fitness
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Home Services"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Home Services"
-                    ? "All"
-                    : "Home Services"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaHome />
-              Home Services
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Arts & Crafts"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Arts & Crafts"
-                    ? "All"
-                    : "Arts & Crafts"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaPalette />
-              Arts & Crafts
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Hospitality"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Hospitality"
-                    ? "All"
-                    : "Hospitality"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaHotel />
-              Hospitality
-            </button>
-
-
-            <button
-              className={`category-pill ${
-                activeCategory ===
-                "Others"
-                  ? "active"
-                  : ""
-              }`}
-              onClick={() => {
-                setActiveCategory((currentCategory) =>
-                  currentCategory === "Others"
-                    ? "All"
-                    : "Others"
-                );
-
-                setCurrentPage(
-                  1
-                );
-              }}
-            >
-              <FaEllipsisH />
-              Others
-            </button>
+              })}
 
           </section>
 
@@ -2977,14 +2997,79 @@ function Explore() {
       </div>
 
 
+      {/* MOBILE FILTER BAR — visible only on mobile (<= 768px) */}
+      <div className="mobile-filter-bar">
+        <button
+          type="button"
+          className="mobile-filter-chip"
+          onClick={() => openMobileFilters("category")}
+        >
+          Category <FaChevronDown />
+        </button>
+
+        <button
+          type="button"
+          className="mobile-filter-chip"
+          onClick={() => openMobileFilters("rating")}
+        >
+          Rating <FaChevronDown />
+        </button>
+
+        <button
+          type="button"
+          className="mobile-filter-chip"
+          onClick={() => openMobileFilters("price")}
+        >
+          Price <FaChevronDown />
+        </button>
+
+        <button
+          type="button"
+          className="mobile-filter-menu-btn"
+          aria-label="Open filters"
+          onClick={() => openMobileFilters("all")}
+        >
+          <FaBars />
+          {mobileActiveFilterCount > 0 && (
+            <span className="mobile-filter-count">
+              {mobileActiveFilterCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+
       {/* MAIN SECTION */}
       <section className="main-layout">
 
 
         {/* SIDEBAR */}
-        <aside className="filters">
+        <aside
+          className={`filters ${mobileFilterOpen ? "mobile-open" : ""} ${
+            mobileFilterOpen && mobileFilterMode !== "all"
+              ? `sheet-mode sheet-${mobileFilterMode}`
+              : ""
+          }`}
+          onClick={(event) => {
+            // Tapping the dark area outside the slide-up sheet closes it.
+            if (event.target === event.currentTarget) {
+              closeMobileFilters();
+            }
+          }}
+        >
+
+          <div className="filters-scroll">
 
           <div className="filter-header">
+
+            <button
+              type="button"
+              className="filters-close-btn"
+              aria-label="Close filters"
+              onClick={closeMobileFilters}
+            >
+              <FaArrowLeft />
+            </button>
 
             <h3>
               Filters
@@ -3003,10 +3088,58 @@ function Explore() {
           </div>
 
 
+          {/* LIVE SEARCH INSIDE FILTERS */}
+          <div className="filter-search">
+
+            <div className="filter-search-box">
+
+              <FaSearch className="filter-search-icon" />
+
+              <input
+                type="text"
+                value={filterSearch}
+                placeholder="Search services, providers, city..."
+                aria-label="Search services in filters"
+                autoComplete="off"
+                onChange={(e) => {
+                  setFilterSearch(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
+
+              {filterSearch && (
+                <button
+                  type="button"
+                  className="filter-search-clear"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setFilterSearch("");
+                    setCurrentPage(1);
+                  }}
+                >
+                  <FaTimes />
+                </button>
+              )}
+
+            </div>
+
+            {filterSearch.trim() && !providersLoading && (
+              <p className="filter-search-count">
+                {filteredProviders.length}{" "}
+                {filteredProviders.length === 1
+                  ? "service found"
+                  : "services found"}
+              </p>
+            )}
+
+          </div>
+
+
           {/* CATEGORY + SUB CATEGORIES — MERGED */}
-          <div className="filter-group">
+          <div className="filter-group" data-section="category">
 
             <h4
+              className={openSections.category ? "filter-title open" : "filter-title"}
               onClick={() =>
                 toggleSection("category")
               }
@@ -3017,19 +3150,17 @@ function Explore() {
 
             {openSections.category && (
               <div className="merged-category-list">
-                {[
-                  "Beauty & Wellness",
-                  "Mehendi & Bridal",
-                  "Tailoring & Fashion",
-                  "Food & Catering",
-                  "Education & Tutoring",
-                  "Yoga & Fitness",
-                  "Home Services",
-                  "Arts & Crafts",
-                  "Hospitality",
-                  "Others",
-                ].map((cat) => {
-                  const items = SUB_CATEGORY_MAP[cat] || [];
+                {orderedCategories
+                  .filter((category, index, list) =>
+                    list.findIndex(
+                      (item) =>
+                        String(item.name || "").trim().toLowerCase() ===
+                        String(category.name || "").trim().toLowerCase()
+                    ) === index
+                  )
+                  .map((category) => {
+                  const cat = category.name;
+                  const items = adminSubcategoryMap[cat] || [];
                   const hasSubCategories = items.length > 0;
 
                   return (
@@ -3088,9 +3219,12 @@ function Explore() {
           </div>
 
           {/* RATING */}
-          <div className="filter-group">
+          <div className="filter-group" data-section="rating">
 
-            <h4 onClick={() => toggleSection("rating")}>
+            <h4
+              className={openSections.rating ? "filter-title open" : "filter-title"}
+              onClick={() => toggleSection("rating")}
+            >
               Rating
               <FaChevronDown />
             </h4>
@@ -3126,9 +3260,12 @@ function Explore() {
           </div>
 
           {/* PRICE */}
-          <div className="filter-group">
+          <div className="filter-group" data-section="price">
 
-            <h4 onClick={() => toggleSection("price")}>
+            <h4
+              className={openSections.price ? "filter-title open" : "filter-title"}
+              onClick={() => toggleSection("price")}
+            >
               Price Range
               <FaChevronDown />
             </h4>
@@ -3173,8 +3310,10 @@ function Explore() {
                               max = 999;
                             } else if (range.value === "1000-1999") {
                               min = 1000;
+                              max = 1999;
                             } else if (range.value === "2000-2999") {
                               min = 2000;
+                              max = 2999;
                             } else if (range.value === "3000+") {
                               min = 3000;
                             }
@@ -3274,9 +3413,10 @@ function Explore() {
 
 
           {/* PROVIDER STATUS */}
-          <div className="filter-group">
+          <div className="filter-group" data-section="providerStatus">
 
             <h4
+              className={openSections.providerStatus ? "filter-title open" : "filter-title"}
               onClick={() =>
                 toggleSection(
                   "providerStatus"
@@ -3329,9 +3469,29 @@ function Explore() {
             )}
 
           </div>
+          </div>{/* end filters-scroll */}
 
+          {/* MOBILE FOOTER — Reset + Apply filter */}
+          <div className="filters-mobile-footer">
+            <button
+              type="button"
+              className="filters-footer-reset"
+              onClick={resetFilters}
+            >
+              Reset
+            </button>
 
-         
+            <button
+              type="button"
+              className="filters-footer-apply"
+              onClick={closeMobileFilters}
+            >
+              Apply filter
+              {filteredProviders.length > 0
+                ? ` (${filteredProviders.length})`
+                : ""}
+            </button>
+          </div>
 
         </aside>
 
@@ -3518,6 +3678,8 @@ function Explore() {
                 <p>
                   {selectedBadges.length > 0
                     ? `There are currently no available service providers with the ${selectedBadges[0]} badge.`
+                    : filterSearch.trim()
+                    ? `No services match "${filterSearch.trim()}". Try a different word or clear the search.`
                     : "Try another provider name, service, category, offer or location."}
                 </p>
 
@@ -3531,8 +3693,7 @@ function Explore() {
 
               <div
                 className={`providers-grid ${
-                  viewMode ===
-                  "list"
+                  effectiveViewMode === "list"
                     ? "list"
                     : ""
                 }`}
@@ -3707,8 +3868,8 @@ function Explore() {
                           }
                         /><div className="provider-status-bar">
 
-                          <div className="status-left new">
-                            🌱 New
+                          <div className={`status-left ${badge.className}`} title={badge.reason}>
+                            {badge.icon} {badge.text}
                           </div>
 
 
@@ -3726,7 +3887,7 @@ function Explore() {
                         </div>
 
 
-                        {viewMode === "list" && (
+                        {effectiveViewMode === "list" && (
                           <div className="list-card-actions">
 
                             <button
@@ -3836,51 +3997,16 @@ function Explore() {
                         )}
 
 
-                        <div className="card-wave"></div>
-
-
-                        <div className="provider-hover-info">
-
-                          <h4>
-                            {
-                              provider.title ||
-                              provider.name
-                            }
-                          </h4>
-
-                          <p>
-                            ⭐{" "}
-                            {
-                              provider.rating
-                            }{" "}
-                            Rating
-                          </p>
-
-                          <p>
-                            {
-                              provider.reviews
-                            }
-                            + Reviews
-                          </p>
-
-
-                          <button
-                            className="hover-profile-btn"
-                            onClick={() =>
-                              navigate(
-                                `/provider-profile/${provider.provider_id}?service=${provider.service_id}`
-                              )
-                            }
-                          >
-                            View Profile
-                          </button>
-
-                        </div>
 
 
                         <div className="card-content">
 
-                          <h3>
+                          <h3
+                            title={
+                              provider.title ||
+                              provider.name
+                            }
+                          >
                             {
                               provider.title ||
                               provider.name
@@ -3920,12 +4046,12 @@ function Explore() {
                           </div>
 
 
-                          {viewMode === "list" && (
+                          {effectiveViewMode === "list" && (
 
                             <div className="list-status-inline">
 
-                              <span className="status-left new">
-                                🌱 New
+                              <span className={`status-left ${badge.className}`} title={badge.reason}>
+                                {badge.icon} {badge.text}
                               </span>
 
                               <span
@@ -3976,12 +4102,24 @@ function Explore() {
 
 
                           <button
+                            type="button"
                             className="profile-btn"
-                            onClick={() =>
-                              navigate(
-                                `/provider-profile/${provider.provider_id}?service=${provider.service_id}`
-                              )
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const targetProviderId =
+                                provider.provider_id ||
+                                (typeof provider.id === "string"
+                                  ? provider.id.replace("service-", "")
+                                  : provider.id);
+                              const targetServiceId = provider.service_id;
+                              if (targetProviderId) {
+                                navigate(
+                                  targetServiceId
+                                    ? `/provider-profile/${targetProviderId}?service=${targetServiceId}`
+                                    : `/provider-profile/${targetProviderId}`
+                                );
+                              }
+                            }}
                           >
                             View Profile →
                           </button>
@@ -4132,7 +4270,7 @@ function Explore() {
 
             <div className="service-view-modal-content">
               <span className="service-view-modal-category">
-                {selectedViewProvider.category || "SERVICE"}
+                {getCategoryLabel(selectedViewProvider) || "SERVICE"}
               </span>
 
               <h2>{selectedViewProvider.title || selectedViewProvider.name || "Service"}</h2>
@@ -4163,7 +4301,7 @@ function Explore() {
                   <FaShieldAlt />
                   <span>Availability<strong>{isAvailableThisWeek(selectedViewProvider) ? "Available this week" : "Currently unavailable"}</strong></span>
                 </div>
-                {selectedViewProvider.experience != null && (
+                {Number(selectedViewProvider.experience) > 0 && (
                   <div className="service-view-modal-meta-item">
                     <FaAward />
                     <span>Experience<strong>{selectedViewProvider.experience} {Number(selectedViewProvider.experience) === 1 ? "year" : "years"}</strong></span>

@@ -33,6 +33,19 @@ class Service(Base):
         nullable=True
     )
 
+    # CATEGORY / SERVICE APPROVAL STATUS
+    approval_status = Column(
+        String(20),
+        nullable=False,
+        default="pending",
+        server_default="pending"
+    )
+
+    rejection_reason = Column(
+        Text,
+        nullable=True
+    )
+
     # Backward-compatible primary subcategory relation.
     subcategory_id = Column(
         Integer,
@@ -57,6 +70,13 @@ class Service(Base):
     experience = Column(Text, nullable=True)
 
     service_profile_image = Column(String(255), nullable=True)
+
+    # Optional certificate images for this service (list of image URLs).
+    certificates = Column(
+        JSON,
+        nullable=True,
+        default=list,
+    )
 
     is_item_available = Column(
         Boolean,

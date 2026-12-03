@@ -7,6 +7,7 @@ import cloudinary
 import cloudinary.uploader
 
 from dotenv import load_dotenv
+from pwdlib import PasswordHash
 
 from fastapi import (
 
@@ -38,6 +39,9 @@ from app.schemas.user_schema import UserRegisterSchema
 
 
 
+
+
+password_hasher = PasswordHash.recommended()
 
 
 load_dotenv(override=True)
@@ -328,6 +332,8 @@ def register_user(
 
 
 
+    hashed_password = password_hasher.hash(data.password)
+
     user = User(
 
         full_name=clean_name,
@@ -335,6 +341,8 @@ def register_user(
         email=clean_email,
 
         phone=clean_phone,
+
+        password_hash=hashed_password,
 
         otp=""
 

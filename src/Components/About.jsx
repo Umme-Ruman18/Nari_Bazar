@@ -1,13 +1,13 @@
 import "./About.css";
 import { useState, useEffect, useRef } from "react";
-import { FiPlus, FiMinus } from "react-icons/fi";
 import {
+  FiPlus,
+  FiMinus,
   FiArrowUpRight,
   FiHeart,
   FiShield,
   FiTrendingUp,
 } from "react-icons/fi";
-
 
 const faqs = [
   {
@@ -175,7 +175,6 @@ const About = () => {
   const [introInView, setIntroInView] = useState(false);
   const introRef = useRef(null);
 
-  // Replay animations every time the intro section enters the viewport
   useEffect(() => {
     const node = introRef.current;
     if (!node) return;
@@ -189,7 +188,6 @@ const About = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Letter-by-letter typing for the intro heading
   useEffect(() => {
     if (!introInView) {
       setTypedCount(0);
@@ -242,143 +240,9 @@ const About = () => {
   return (
     <main className="about-page-wrapper" id="about">
       {/* =========================================================
-          HERO SECTION — FIRST SECTION
+          1ST SECTION: WHY NARIPAZAR
       ========================================================= */}
-      <section className="about-hero">
-        <div className="about-shell">
-
-          {/* LEFT: EDITORIAL CONTENT */}
-          <div className="about-copy">
-            <span className="about-eyebrow">About NariBazar</span>
-
-            <h1>
-              Empowering Women
-              <br />
-              Through Digital
-              <br />
-              <span>Opportunities</span>
-            </h1>
-
-            <div className="about-pink-line" />
-
-            <p className="about-description">
-              NariBazar is a women-focused digital marketplace dedicated to
-              empowering women entrepreneurs, skilled professionals, and
-              service providers across India by connecting them with customers
-              through a trusted online platform.
-            </p>
-
-            <p className="about-description about-description-small">
-              From beauty and wellness to tailoring, food, education, fitness,
-              home services, and arts & crafts, women can showcase their
-              expertise and expand their businesses digitally.
-            </p>
-
-            <button
-              className="about-cta"
-              type="button"
-              onClick={() =>
-                document
-                  .getElementById("about-content-panel")
-                  ?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
-                  })
-              }
-            >
-              <span>
-                Together, we're building India's women-powered marketplace.
-              </span>
-
-              
-            </button>
-          </div>
-
-          {/* CENTER: HERO IMAGE */}
-          <div
-            className="about-visual"
-            aria-label="NariBazar women empowerment"
-          >
-            <div className="pink-shape pink-shape-one" />
-            <div className="pink-shape pink-shape-two" />
-
-            <div className="about-photo-frame">
-              <img
-                src="/image/aboutpagewomen.png"
-                alt="Woman representing NariBazar empowerment"
-                className="about-photo"
-              />
-            </div>
-
-            <div className="photo-caption">
-              <span>Women</span>
-              <span>Opportunity</span>
-              <span>Growth</span>
-            </div>
-          </div>
-
-          {/* RIGHT: MISSION / VISION / VALUES */}
-          <aside className="about-side">
-            <div
-              className="side-tabs"
-              role="tablist"
-              aria-label="About NariBazar"
-            >
-              {aboutTabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  className={`side-tab ${
-                    activeTab === tab.id ? "active" : ""
-                  }`}
-                  onClick={() => setActiveTab(tab.id)}
-                >
-                  <span>{tab.label}</span>
-                  <span className="side-tab-dot" />
-                </button>
-              ))}
-            </div>
-
-            <div className="side-content" id="about-content-panel">
-              <span className="side-content-label">NariBazar</span>
-
-              <h2>{activeContent.title}</h2>
-
-              <p>{activeContent.text}</p>
-            </div>
-
-            <div className="mini-values">
-              <div className="mini-value">
-                <span className="mini-icon">
-                  <FiHeart />
-                </span>
-                <span>Empowerment</span>
-              </div>
-
-              <div className="mini-value">
-                <span className="mini-icon">
-                  <FiShield />
-                </span>
-                <span>Trust & Safety</span>
-              </div>
-
-              <div className="mini-value">
-                <span className="mini-icon">
-                  <FiTrendingUp />
-                </span>
-                <span>Growth</span>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      {/* =========================================================
-          INTRO SECTION — SECOND SECTION
-      ========================================================= */}
-      <section className="about-intro">
+      <section className="about-intro" id="why-naribazar">
         <div
           className={`about-intro-shell${introInView ? " in-view" : ""}`}
           ref={introRef}
@@ -435,9 +299,135 @@ const About = () => {
         </div>
       </section>
 
+      {/* =========================================================
+          2ND SECTION: ABOUT NARIPAZAR
+      ========================================================= */}
+      <section className="about-hero" id="about-naribazar">
+        <div className="about-shell">
+          <div className="about-copy">
+            <span className="about-eyebrow">About NariBazar</span>
+
+            <h1>
+              Empowering Women <br />
+              Through Digital <br />
+              <span>Opportunities</span>
+            </h1>
+
+            <div className="about-pink-line" />
+
+            <p className="about-description">
+              NariBazar is a women-focused digital marketplace dedicated to
+              empowering women entrepreneurs, skilled professionals, and
+              service providers across India by connecting them with customers
+              through a trusted online platform.
+            </p>
+
+            <p className="about-description about-description-small">
+              From beauty and wellness to tailoring, food, education, fitness,
+              home services, and arts & crafts, women can showcase their
+              expertise and expand their businesses digitally.
+            </p>
+
+            <button
+              className="about-cta"
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById("about-content-panel")
+                  ?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                  })
+              }
+            >
+              <span>
+                Together, we're building India's women-powered marketplace.
+              </span>
+              <FiArrowUpRight aria-hidden="true" />
+            </button>
+          </div>
+
+          <div
+            className="about-visual"
+            aria-label="NariBazar women empowerment"
+          >
+            <div className="about-visual-inner">
+              <div className="pink-shape pink-shape-one" />
+              <div className="pink-shape pink-shape-two" />
+
+              <div className="about-photo-frame">
+                <img
+                  src="/image/aboutpagewomen.png"
+                  alt="Woman representing NariBazar empowerment"
+                  className="about-photo"
+                />
+              </div>
+
+              <div className="photo-caption">
+                <span>Women</span>
+                <span>Opportunity</span>
+                <span>Growth</span>
+              </div>
+            </div>
+          </div>
+
+          <aside className="about-side">
+            <div
+              className="side-tabs"
+              role="tablist"
+              aria-label="About NariBazar"
+            >
+              {aboutTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={`side-tab ${
+                    activeTab === tab.id ? "active" : ""
+                  }`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <span>{tab.label}</span>
+                  <span className="side-tab-dot" />
+                </button>
+              ))}
+            </div>
+
+            <div className="side-content" id="about-content-panel">
+              <span className="side-content-label">NariBazar</span>
+              <h2>{activeContent.title}</h2>
+              <p>{activeContent.text}</p>
+            </div>
+
+            <div className="mini-values">
+              <div className="mini-value">
+                <span className="mini-icon">
+                  <FiHeart />
+                </span>
+                <span>Empowerment</span>
+              </div>
+
+              <div className="mini-value">
+                <span className="mini-icon">
+                  <FiShield />
+                </span>
+                <span>Trust & Safety</span>
+              </div>
+
+              <div className="mini-value">
+                <span className="mini-icon">
+                  <FiTrendingUp />
+                </span>
+                <span>Growth</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
 
       {/* =========================================================
-          FAQ SECTION — THIRD SECTION
+          3RD SECTION: FAQ
       ========================================================= */}
       <section className="about-faq-section" id="faq">
         <div className="about-faq-container">
@@ -472,7 +462,9 @@ const About = () => {
                     openIndex === index ? "show" : ""
                   }`}
                 >
-                  <p>{faq.answer}</p>
+                  <div className="about-faq-answer-inner">
+                    <p>{faq.answer}</p>
+                  </div>
                 </div>
               </div>
             ))}
@@ -490,7 +482,6 @@ const About = () => {
         </div>
       </section>
 
-      {/* Supporting service categories */}
       <section className="about-bottom">
         <div className="about-bottom-inner">
           <span>Beauty & Wellness</span>

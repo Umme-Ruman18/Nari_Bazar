@@ -55,6 +55,7 @@ PUBLIC_FOLDERS = {
     "images/profiles",
     "images/portfolios",
     "images/Reviews",
+    "images/certificates",
     "videos",
 }
 
@@ -179,6 +180,7 @@ async def upload_file(
             "images/profiles",
             "images/portfolios",
             "images/Reviews",
+            "images/certificates",
             "identity_documents",
         }:
             raise HTTPException(

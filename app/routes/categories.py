@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 
 from app.models.category import Category
+from app.models.subcategory import Subcategory
 from app.models.service import Service
 
 from app.schemas.category_schema import CategorySchema
@@ -59,12 +60,13 @@ def create_category(
 # Get All Categories
 # ---------------------------------------------------------
 @router.get("/")
-def get_categories(
-    db: Session = Depends(get_db)
-):
-
-    return db.query(Category).all()
-
+def get_categories(db: Session = Depends(get_db)):
+    return (
+        db.query(Category)
+        .filter(Category.is_active == True)
+        .order_by(Category.id.asc())
+        .all()
+    )
 
 # ---------------------------------------------------------
 # Update Category
@@ -154,6 +156,11 @@ def delete_category(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Category not found"
         )
+
+    # Remove subcategories first because each one references this category.
+    db.query(Subcategory).filter(
+        Subcategory.category_id == category_id
+    ).delete(synchronize_session=False)
 
     # Get services using this category
     services = (

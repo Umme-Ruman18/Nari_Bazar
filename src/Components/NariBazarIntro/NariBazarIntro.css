@@ -1,0 +1,518 @@
+/* NariBazar opening animation, matching the storyboard:
+   1 Journey Begins (0-1.8s) | 2 Petals Closed (1.8-3.4s) | 3 Petals Open (3.4-5s)
+   4 Logo Takes Shape (5-6.6s) | 5 Brand Reveal (6.6-9.6s) | iris exit at 10s.
+   All selectors are prefixed with .nbi- to avoid clashes. */
+
+.nbi-overlay {
+  --nbi-purple: #6b21a8;
+  --nbi-pink: #db2777;
+  --S: min(92vmin, 680px); /* side of the square stage */
+
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  overflow: hidden;
+  touch-action: none;
+  background: linear-gradient(180deg, #a98bd0 0%, #c68fd2 38%, #f0b0d8 72%, #fbcfd0 100%);
+  font-family: inherit;
+}
+
+@keyframes nbi-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes nbi-fade-out {
+  to { opacity: 0; }
+}
+
+/* ---------- Iris exit ---------- */
+.nbi-overlay.is-exiting {
+  pointer-events: none;
+  animation: nbi-iris 1.2s cubic-bezier(0.7, 0, 0.25, 1) forwards;
+}
+.nbi-overlay.is-exiting .nbi-stage {
+  animation: nbi-stage-out 1.1s cubic-bezier(0.7, 0, 0.25, 1) forwards;
+}
+@keyframes nbi-iris {
+  0% { clip-path: circle(150% at 50% 50%); opacity: 1; }
+  85% { opacity: 1; }
+  100% { clip-path: circle(0% at 50% 50%); opacity: 0; }
+}
+@keyframes nbi-stage-out {
+  to { transform: scale(1.1); opacity: 0; }
+}
+
+/* ---------- Backdrop ---------- */
+.nbi-rays {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 18%, rgba(255, 255, 255, 0.3) 34%, transparent 48%),
+    linear-gradient(118deg, transparent 40%, rgba(255, 255, 255, 0.18) 54%, transparent 68%);
+  opacity: 0;
+  animation: nbi-fade-in 1.2s ease 0.1s forwards, nbi-fade-out 0.9s ease 6.8s forwards,
+    nbi-rays-drift 8s ease-in-out infinite alternate;
+}
+@keyframes nbi-rays-drift {
+  from { transform: translateX(-3%); }
+  to { transform: translateX(3%); }
+}
+
+/* Glossy water reflection under the lotus (scenes 2-4) */
+.nbi-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30%;
+  z-index: 1;
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.45), rgba(255, 200, 240, 0.18) 55%, transparent);
+  opacity: 0;
+  animation: nbi-fade-in 1s ease 1.8s forwards, nbi-fade-out 0.9s ease 6.8s forwards;
+}
+
+/* Bright clean background for the brand reveal */
+.nbi-bright {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fdf2f8 45%, #f5d0fe 100%);
+  opacity: 0;
+  animation: nbi-fade-in 1.4s ease 6.8s forwards;
+}
+
+.nbi-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.nbi-particle {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 255, 255, 0.2) 70%);
+  box-shadow: 0 0 10px 2px rgba(244, 114, 182, 0.55);
+  opacity: 0;
+  animation: nbi-rise ease-in-out infinite;
+}
+@keyframes nbi-rise {
+  0% { opacity: 0; transform: translateY(20px) scale(0.6); }
+  30% { opacity: 0.95; }
+  100% { opacity: 0; transform: translateY(-120px) scale(1.1); }
+}
+
+/* ---------- 1. The Journey Begins ---------- */
+.nbi-s1 {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  animation: nbi-fade-in 0.8s ease 0s forwards, nbi-fade-out 0.9s ease 1.8s forwards;
+}
+
+.nbi-sun {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: calc(var(--S) * 0.9);
+  height: calc(var(--S) * 0.9);
+  margin: calc(var(--S) * -0.45) 0 0 calc(var(--S) * -0.45);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe8 0%, rgba(255, 233, 190, 0.85) 14%, rgba(255, 190, 220, 0.45) 40%, transparent 70%);
+  animation: nbi-sun-pulse 3s ease-in-out infinite alternate;
+}
+@keyframes nbi-sun-pulse {
+  from { transform: scale(0.95); opacity: 0.85; }
+  to { transform: scale(1.05); opacity: 1; }
+}
+
+.nbi-hills {
+  position: absolute;
+  left: 0;
+  bottom: 40%;
+  width: 100%;
+  height: 20%;
+}
+
+.nbi-water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40%;
+  background: linear-gradient(180deg, #f0b3d9 0%, #cf94d8 45%, #b58ad8 100%);
+  overflow: hidden;
+}
+.nbi-sunpath {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: calc(var(--S) * 0.3);
+  height: 100%;
+  margin-left: calc(var(--S) * -0.15);
+  background: linear-gradient(180deg, rgba(255, 245, 220, 0.9), rgba(255, 255, 255, 0) 90%);
+  filter: blur(8px);
+  animation: nbi-shimmer 2.4s ease-in-out infinite alternate;
+}
+@keyframes nbi-shimmer {
+  from { opacity: 0.6; transform: scaleX(0.85); }
+  to { opacity: 1; transform: scaleX(1.1); }
+}
+
+.nbi-trail {
+  position: absolute;
+  left: 0;
+  bottom: 5%;
+  width: 100%;
+  height: 30%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgba(255, 150, 230, 0.9));
+}
+.nbi-trail-p {
+  fill: none;
+  stroke: rgba(255, 235, 250, 0.95);
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: nbi-draw 2s ease-in-out 0.3s forwards;
+}
+.nbi-trail-p--2 {
+  stroke-width: 1.5;
+  animation-delay: 0.6s;
+}
+
+.nbi-s1-petal {
+  position: absolute;
+  left: 14%;
+  bottom: 14%;
+  width: calc(var(--S) * 0.22);
+  height: calc(var(--S) * 0.1);
+  border-radius: 100% 0 100% 0;
+  background: linear-gradient(120deg, #db2777, #c026d3 55%, #a855f7);
+  box-shadow: 0 0 26px rgba(244, 114, 182, 0.7), inset 0 0 12px rgba(255, 255, 255, 0.4);
+  transform: rotate(10deg);
+  animation: nbi-bob 2.6s ease-in-out infinite alternate;
+}
+@keyframes nbi-bob {
+  from { transform: translateY(0) rotate(8deg); }
+  to { transform: translateY(calc(var(--S) * -0.012)) rotate(14deg); }
+}
+
+.nbi-quote {
+  position: absolute;
+  left: 50%;
+  top: 23%;
+  width: min(84%, calc(var(--S) * 0.78));
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  font-family: "Cinzel", "Playfair Display", "Cormorant Garamond", Georgia, serif;
+  font-style: normal;
+  font-weight: 600;
+  font-size: clamp(15px, calc(var(--S) * 0.047), 32px);
+  line-height: 1.55;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #8b2b9d;
+  text-shadow: 0 2px 14px rgba(255, 255, 255, 0.82);
+  opacity: 0;
+  animation: nbi-quote-rise 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.6s forwards;
+}
+
+@keyframes nbi-quote-rise {
+  from { opacity: 0; transform: translate(-50%, 14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes nbi-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---------- Stage ---------- */
+.nbi-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  width: var(--S);
+  height: var(--S);
+  margin: calc(var(--S) / -2) 0 0 calc(var(--S) / -2);
+}
+
+.nbi-ripples {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  animation: nbi-fade-in 0.8s ease 1.8s forwards, nbi-fade-out 0.9s ease 6.9s forwards;
+}
+.nbi-ripples span {
+  position: absolute;
+  left: calc(var(--S) * -0.45);
+  bottom: 0;
+  width: calc(var(--S) * 0.9);
+  height: calc(var(--S) * 0.14);
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+  opacity: 0;
+  animation: nbi-ripple 2.6s ease-out infinite;
+  animation-delay: var(--d);
+}
+@keyframes nbi-ripple {
+  0% { opacity: 0.9; transform: scale(0.25); }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+
+/* ---------- 2-3. Lotus bud, then bloom (SVG) ---------- */
+.nbi-lotus {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  width: var(--S);
+  height: calc(var(--S) * 0.95);
+  margin-left: calc(var(--S) / -2);
+  overflow: visible;
+  opacity: 0;
+  filter: drop-shadow(0 10px 22px rgba(107, 33, 168, 0.35));
+  animation: nbi-lotus-in 1.1s ease 1.7s forwards, nbi-lotus-out 1.2s ease 6.9s forwards;
+}
+@keyframes nbi-lotus-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes nbi-lotus-out {
+  to { opacity: 0; transform: scale(1.12) translateY(-3%); }
+}
+.nbi-lotus-glow {
+  opacity: 0;
+  animation: nbi-fade-in 1.4s ease 3.6s forwards;
+}
+.nbi-lp {
+  transform: rotate(var(--c));
+  animation: nbi-open 1.6s cubic-bezier(0.22, 1, 0.36, 1) var(--d) forwards;
+}
+@keyframes nbi-open {
+  to { transform: rotate(var(--o)); }
+}
+
+/* ---------- 4. Swirl ring ---------- */
+.nbi-swirl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  filter: drop-shadow(0 0 8px rgba(244, 114, 182, 0.7));
+  animation: nbi-fade-in 0.8s ease 5s forwards, nbi-fade-out 0.8s ease 7s forwards,
+    nbi-spin 12s linear infinite;
+}
+@keyframes nbi-spin {
+  to { transform: rotate(360deg); }
+}
+.nbi-sw {
+  fill: none;
+  stroke: url(#nbiSwirlGrad);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.8;
+  animation: nbi-draw 1.4s ease-in-out 5s forwards;
+}
+.nbi-sw--1 { stroke-width: 7; }
+.nbi-sw--2 { stroke-width: 4.5; animation-delay: 5.15s; }
+.nbi-sw--3 { stroke-width: 3; animation-delay: 5.3s; }
+
+/* ---------- Logo mark ---------- */
+.nbi-mark {
+  display: block;
+  overflow: visible;
+}
+.nbi-mark--lockup {
+  width: calc(var(--S) * 0.26);
+  height: calc(var(--S) * 0.312);
+  opacity: 0;
+  filter: drop-shadow(0 0 16px rgba(219, 39, 119, 0.3));
+  animation: nbi-pop 1.4s cubic-bezier(0.22, 1, 0.36, 1) 5.2s forwards;
+}
+@keyframes nbi-pop {
+  from { opacity: 0; transform: translateY(40px) scale(0.55); filter: blur(10px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+
+/* ---------- 4-5. Lockup ---------- */
+.nbi-lockup {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+}
+.nbi-lockup-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  white-space: nowrap;
+  animation: nbi-grow 1.2s ease 7s forwards;
+}
+@keyframes nbi-grow {
+  to { transform: scale(1.06); }
+}
+
+.nbi-lk-word {
+  margin-top: calc(var(--S) * 0.01);
+  font-family: "Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  font-size: calc(var(--S) * 0.115);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  background: linear-gradient(90deg, #6b21a8, #a21caf 55%, #c026d3);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  opacity: 0;
+  animation: nbi-rise-in 1s cubic-bezier(0.22, 1, 0.36, 1) 7s forwards;
+}
+.nbi-lk-tag {
+  margin: calc(var(--S) * 0.018) 0 0;
+  font-size: calc(var(--S) * 0.036);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--nbi-purple);
+  opacity: 0;
+  animation: nbi-rise-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 7.8s forwards;
+}
+.nbi-lk-div {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--S) * 0.015);
+  margin-top: calc(var(--S) * 0.024);
+  opacity: 0;
+  animation: nbi-fade-in 0.8s ease 8.3s forwards;
+}
+.nbi-lk-div i {
+  display: block;
+  width: calc(var(--S) * 0.14);
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--nbi-purple));
+}
+.nbi-lk-div i:last-child {
+  background: linear-gradient(90deg, var(--nbi-purple), transparent);
+}
+.nbi-lk-div svg {
+  width: calc(var(--S) * 0.05);
+  height: calc(var(--S) * 0.05);
+  fill: none;
+  stroke: var(--nbi-purple);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes nbi-rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Drifting petals ---------- */
+.nbi-petals {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.nbi-fall {
+  position: absolute;
+  top: -6%;
+  left: var(--l);
+  width: var(--s);
+  height: calc(var(--s) * 1.4);
+  border-radius: 60% 40% 60% 40% / 70% 70% 30% 30%;
+  background: linear-gradient(135deg, #f9a8d4, #db2777);
+  opacity: 0;
+  animation: nbi-fall var(--dur) linear var(--del) infinite;
+}
+@keyframes nbi-fall {
+  0% { opacity: 0; transform: translate3d(0, -4vh, 0) rotate(0deg); }
+  10% { opacity: 0.85; }
+  100% { opacity: 0.5; transform: translate3d(var(--dx), 108vh, 0) rotate(540deg); }
+}
+
+/* ---------- Skip Intro ---------- */
+.nbi-skip {
+  position: absolute;
+  left: 50%;
+  right: auto;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: 11px 22px;
+  border: 1px solid rgba(219, 39, 119, 0.25);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--nbi-purple);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(107, 33, 168, 0.22);
+  transition: background 0.25s ease, transform 0.25s ease;
+  animation: nbi-fade-in 0.6s ease 0.3s both;
+}
+.nbi-skip:hover {
+  background: #fff;
+  transform: translateX(-50%) translateY(-1px);
+}
+.nbi-skip:focus-visible {
+  outline: 3px solid var(--nbi-pink);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .nbi-skip {
+    padding: 9px 16px;
+    font-size: 0.82rem;
+  }
+}
+
+
+
+@media (max-width: 600px) {
+  .nbi-quote {
+    top: 22%;
+    width: 88%;
+    font-size: clamp(12px, 3.8vw, 20px);
+    letter-spacing: 0.09em;
+    line-height: 1.65;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nbi-overlay,
+  .nbi-overlay *,
+  .nbi-overlay *::before,
+  .nbi-overlay *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Refined brand mark: preserve a clean white face silhouette between the petals. */
+.nbi-mark--lockup {
+  overflow: visible;
+}
+.nbi-mark--lockup path {
+  vector-effect: non-scaling-stroke;
+}
+.nbi-skip {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .nbi-skip {
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+}

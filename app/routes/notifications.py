@@ -2,7 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.notification import Notification
+from app.models.notification import (
+    ADMIN_TYPE_PREFIX,
+    Notification,
+    parse_admin_type,
+)
 
 
 router = APIRouter()
@@ -70,6 +74,94 @@ def get_provider_notifications(
         }
         for notification in notifications
     ]
+
+
+# ---------------------------------------------------------
+# ADMIN NOTIFICATIONS
+# Admin notifications have no user_id / provider_id and a type that
+# starts with "ADMIN_" (see app/models/notification.py).
+# ---------------------------------------------------------
+
+def admin_notification_filters():
+    return [
+        Notification.user_id.is_(None),
+        Notification.provider_id.is_(None),
+        Notification.type.startswith(ADMIN_TYPE_PREFIX, autoescape=True),
+    ]
+
+
+@router.get("/admin")
+def get_admin_notifications(
+    db: Session = Depends(get_db),
+):
+    notifications = (
+        db.query(Notification)
+        .filter(*admin_notification_filters())
+        .order_by(Notification.created_at.desc())
+        .all()
+    )
+
+    result = []
+    for notification in notifications:
+        base_type, target_provider_id, target_service_id = parse_admin_type(
+            notification.type
+        )
+        result.append(
+            {
+                "id": notification.id,
+                "type": base_type,
+                "title": notification.title,
+                "message": notification.message,
+                "is_read": notification.is_read,
+                "created_at": notification.created_at,
+                "target_provider_id": target_provider_id,
+                "target_service_id": target_service_id,
+            }
+        )
+
+    return result
+
+
+@router.get("/admin/unread-count")
+def get_admin_unread_count(
+    db: Session = Depends(get_db),
+):
+    count = (
+        db.query(Notification)
+        .filter(
+            *admin_notification_filters(),
+            Notification.is_read == False,
+        )
+        .count()
+    )
+
+    return {
+        "unread_count": count
+    }
+
+
+@router.patch("/admin/read-all")
+def mark_all_admin_notifications_as_read(
+    db: Session = Depends(get_db),
+):
+    notifications = (
+        db.query(Notification)
+        .filter(
+            *admin_notification_filters(),
+            Notification.is_read == False,
+        )
+        .all()
+    )
+
+    for notification in notifications:
+        notification.is_read = True
+
+    db.commit()
+
+    return {
+        "success": True,
+        "marked_count": len(notifications),
+    }
 
 
 # ---------------------------------------------------------

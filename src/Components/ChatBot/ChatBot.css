@@ -542,3 +542,112 @@ bottom:85px;
     border-radius: 18px;
   }
 }
+/* =========================================
+   MOBILE CHATBOT RESPONSIVE FIX
+========================================= */
+
+@media (max-width: 768px) {
+
+  .nb-chat-window.chatbot-open-top {
+    position: fixed;
+
+    top: 90px;
+    bottom: 10px;
+
+    left: 12px;
+    right: 12px;
+
+    width: auto;
+
+    height: auto;
+    max-height: calc(100dvh - 100px);
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+
+    z-index: 999999;
+
+    border-radius: 18px;
+  }
+
+  .nb-chat-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .nb-chat-footer {
+    flex: 0 0 auto;
+
+    width: 100%;
+    padding: 8px;
+
+    display: flex;
+    align-items: center;
+    gap: 5px;
+
+    background: #ffffff;
+
+    overflow: visible;
+  }
+
+  .nb-chat-footer input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+
+  .nb-chat-footer .footer-icon,
+  .nb-chat-footer .footer-speaker,
+  .nb-chat-footer .footer-send {
+    flex: 0 0 38px;
+
+    width: 38px;
+    min-width: 38px;
+    max-width: 38px;
+
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+
+    padding: 0;
+  }
+}
+/* =========================================
+   MOBILE ONLY - CHATBOT BACKGROUND BLUR
+========================================= */
+
+@media (max-width: 768px) {
+
+  /* Blur background when chatbot is open */
+  .nb-chat-backdrop {
+    position: fixed;
+    inset: 0;
+
+    width: 100%;
+    height: 100dvh;
+
+    background: rgba(0, 0, 0, 0.12);
+
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+
+    z-index: 9998;
+
+    pointer-events: auto;
+  }
+
+  /* Keep chatbot above blurred background */
+  .nb-chat-window.chatbot-open-top {
+    z-index: 999999;
+  }
+}
+
+/* Desktop - No background blur */
+@media (min-width: 769px) {
+  .nb-chat-backdrop {
+    display: none;
+  }
+}

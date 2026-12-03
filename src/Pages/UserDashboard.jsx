@@ -24,6 +24,8 @@ import {
   FaCog,
   FaTimes,
   FaSignOutAlt,
+  FaCamera,
+  FaImage,
 } from "react-icons/fa";
 
 import service1 from "../assets/Images/service1.jpeg";
@@ -1204,12 +1206,14 @@ function UserDashboard() {
     };
 
     document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
 
     return () => {
       document.removeEventListener(
         "mousedown",
         handleClickOutside
       );
+      document.removeEventListener("touchstart", handleClickOutside);
     };
   }, []);
 
@@ -2594,7 +2598,66 @@ function UserDashboard() {
                 disabled={uploadingProfileImage}
               />
 
+              <button
+                type="button"
+                className="avatar-edit-btn nb-user-avatar-edit"
+                aria-label="Profile photo options"
+                aria-expanded={showPhotoMenu}
+                onClick={() => setShowPhotoMenu((prev) => !prev)}
+                disabled={uploadingProfileImage}
+              >
+                <FaCamera />
+              </button>
 
+              {showPhotoMenu && (
+                <div className="avatar-menu" role="menu">
+                  <div className="avatar-menu-header">
+                    <strong>Profile photo</strong>
+                    <button
+                      type="button"
+                      className="avatar-menu-close"
+                      aria-label="Close"
+                      onClick={() => setShowPhotoMenu(false)}
+                    >
+                      <FaTimes />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!profileImagePreview}
+                    onClick={() => {
+                      setShowPhotoMenu(false);
+                      setShowProfileView(true);
+                    }}
+                  >
+                    <FaEye /> View photo
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={uploadingProfileImage}
+                    onClick={() => {
+                      setShowPhotoMenu(false);
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    <FaImage /> {profileImagePreview ? "Change photo" : "Upload photo"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="avatar-menu-danger"
+                    disabled={!profileImagePreview || uploadingProfileImage}
+                    onClick={() => {
+                      setShowPhotoMenu(false);
+                      handleRemoveProfileImage();
+                    }}
+                  >
+                    <FaTrashAlt /> Remove photo
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="provider-welcome-copy nb-user-hero-copy">

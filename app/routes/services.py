@@ -8,6 +8,10 @@ from app.models.provider import Provider
 from app.models.category import Category
 from app.models.subcategory import Subcategory
 from app.models.rag_document import RagDocument
+from app.models.notification import (
+    ADMIN_NEW_SERVICE,
+    create_admin_notification,
+)
 
 from app.models.favorite import Favorite
 from app.models.offer import Offer
@@ -38,6 +42,19 @@ def normalize_subcategory_names(values):
     return result
 
 
+def normalize_certificate_urls(values):
+    """Clean the optional list of service certificate image URLs."""
+    if not values:
+        return []
+
+    result = []
+    for value in values:
+        url = str(value or "").strip()
+        if url and url not in result:
+            result.append(url)
+    return result[:10]
+
+
 def attach_subcategory_name(service):
     if service is None:
         return service
@@ -59,6 +76,9 @@ def attach_subcategory_name(service):
 
     service.subcategory_name = primary_name
     service.sub_categories = stored_names
+    service.certificates = normalize_certificate_urls(
+        getattr(service, "certificates", None)
+    )
     return service
 
 
@@ -171,11 +191,30 @@ def create_service(
         service_profile_image=service.service_profile_image,
         is_item_available=service.is_item_available,
         service_mode=service.service_mode,
+        certificates=normalize_certificate_urls(service.certificates),
     )
 
     db.add(new_service)
     db.commit()
     db.refresh(new_service)
+
+    # Tell the admin when an EXISTING (approved) provider adds a service.
+    # Services added while the provider is still pending belong to the
+    # registration, which the admin is already notified about.
+    if str(provider.status or "").strip().lower() == "approved":
+        service_label = (
+            new_service.custom_service_title or new_service.service_name
+        )
+        create_admin_notification(
+            db,
+            base_type=ADMIN_NEW_SERVICE,
+            title="New service added",
+            message=(
+                f"{provider.full_name} added a new service: {service_label}."
+            ),
+            provider_id=provider.id,
+            service_id=new_service.id,
+        )
 
     try:
         index_service(
@@ -355,6 +394,11 @@ def update_service(
     db_service.service_profile_image = service.service_profile_image
     db_service.is_item_available = service.is_item_available
     db_service.service_mode = service.service_mode
+
+    # Certificates are optional. Only touch them when the request actually
+    # sends the field, so availability toggles etc. never wipe them.
+    if "certificates" in service.model_fields_set and service.certificates is not None:
+        db_service.certificates = normalize_certificate_urls(service.certificates)
 
     db.commit()
     db.refresh(db_service)

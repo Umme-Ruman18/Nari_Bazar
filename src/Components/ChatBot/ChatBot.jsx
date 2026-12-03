@@ -10,7 +10,36 @@ export default function ChatBot() {
   const initialMessages = [WELCOME_MESSAGE];
 
   const [isOpen, setIsOpen] = useState(false);
+// Disable background scrolling only on mobile when chatbot is open
+useEffect(() => {
+  if (!isOpen) return;
 
+  const mediaQuery = window.matchMedia("(max-width: 768px)");
+
+  const previousBodyOverflow = document.body.style.overflow;
+  const previousHtmlOverflow = document.documentElement.style.overflow;
+
+  const updateScrollLock = () => {
+    if (mediaQuery.matches) {
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    }
+  };
+
+  updateScrollLock();
+
+  mediaQuery.addEventListener("change", updateScrollLock);
+
+  return () => {
+    document.body.style.overflow = previousBodyOverflow;
+    document.documentElement.style.overflow = previousHtmlOverflow;
+
+    mediaQuery.removeEventListener("change", updateScrollLock);
+  };
+}, [isOpen]);
   // Controls whether "Ask NariSakhi AI" text is visible
   const [showLauncherText, setShowLauncherText] = useState(true);
 
@@ -68,34 +97,42 @@ export default function ChatBot() {
 
   return (
     <>
+    {/* Background blur overlay - Mobile only */}
+{isOpen && (
+  <div
+    className="nb-chat-backdrop"
+    aria-hidden="true"
+  />
+)}
       {/* =========================================
           FLOATING NARISAKHI ICON
       ========================================= */}
 
-      <button
-        type="button"
-        className={`ask-narisakhi-launcher ${
-          !isOpen && showLauncherText
-            ? "launcher-expanded"
-            : "launcher-icon-only"
-        }`}
-        onClick={openChatbot}
-        aria-label="Ask NariSakhi AI"
-      >
-        <span className="ask-narisakhi-logo">
-          <img
-            src={nariSakhiIcon}
-            alt="NariSakhi"
-          />
-        </span>
+     {!isOpen && (
+  <button
+    type="button"
+    className={`ask-narisakhi-launcher ${
+      showLauncherText
+        ? "launcher-expanded"
+        : "launcher-icon-only"
+    }`}
+    onClick={openChatbot}
+    aria-label="Ask NariSakhi AI"
+  >
+    <span className="ask-narisakhi-logo">
+      <img
+        src={nariSakhiIcon}
+        alt="NariSakhi"
+      />
+    </span>
 
-        {/* Text ONLY when chatbot is closed */}
-        {!isOpen && showLauncherText && (
-          <span className="ask-narisakhi-label label-visible">
-            Ask NariSakhi AI
-          </span>
-        )}
-      </button>
+    {showLauncherText && (
+      <span className="ask-narisakhi-label label-visible">
+        Ask NariSakhi AI
+      </span>
+    )}
+  </button>
+)}
 
       {/* =========================================
           CHATBOT WINDOW

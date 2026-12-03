@@ -1,0 +1,654 @@
+/* =========================================================
+   NARIBAZAR — COOKIE CONSENT POPUP
+   Theme: Purple + Pink + White
+   ========================================================= */
+
+/* Background overlay */
+.nb-cookie-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+
+  padding: 30px 5% 65px;
+
+  background: rgba(35, 15, 55, 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+
+  box-sizing: border-box;
+}
+
+/* Main popup */
+.nb-cookie-popup {
+  position: relative;
+
+  width: 100%;
+  max-width: 1550px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 35px;
+
+  padding: 38px 60px;
+
+  background: linear-gradient(
+    120deg,
+    #ffffff 0%,
+    #ffffff 70%,
+    #fff8fd 100%
+  );
+
+  border: 2px solid #f05ac4;
+  border-radius: 25px;
+
+  box-shadow:
+    0 18px 50px rgba(72, 20, 90, 0.16),
+    0 0 25px rgba(219, 39, 119, 0.08);
+
+  animation: nbCookieSlideUp 0.4s ease-out;
+
+  box-sizing: border-box;
+}
+
+/* Left text section */
+.nb-cookie-header {
+  flex: 1;
+  max-width: 570px;
+}
+
+.nb-cookie-header h2 {
+  margin: 0 0 15px;
+
+  font-family: "Poppins", sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.25;
+
+  color: #6b21a8;
+}
+
+.nb-cookie-header p {
+  margin: 0;
+
+  font-family: "Inter", sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.8;
+
+  color: #34245e;
+}
+
+/* Right side buttons */
+.nb-cookie-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 15px;
+
+  flex-shrink: 0;
+}
+
+/* Common button styling */
+.nb-cookie-actions button {
+  min-height: 54px;
+  padding: 14px 23px;
+
+  font-family: "Poppins", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+
+  border-radius: 15px;
+  cursor: pointer;
+
+  white-space: nowrap;
+
+  transition:
+    background 0.25s ease,
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+/* Accept All */
+.nb-cookie-accept {
+  color: #ffffff;
+
+  background: linear-gradient(
+    135deg,
+    #6b21a8,
+    #8615ae
+  );
+
+  border: 2px solid transparent;
+}
+
+.nb-cookie-accept:hover {
+  background: linear-gradient(
+    135deg,
+    #581c87,
+    #7e22ce
+  );
+
+  transform: translateY(-2px);
+
+  box-shadow: 0 6px 18px rgba(107, 33, 168, 0.22);
+}
+
+/* Reject Optional */
+.nb-cookie-reject {
+  color: #db2777;
+
+  background: #ffffff;
+
+  border: 2px solid #f53ca7;
+}
+
+.nb-cookie-reject:hover {
+  background: #fff0f8;
+  transform: translateY(-2px);
+}
+
+/* Customize Preferences */
+.nb-cookie-customize {
+  color: #6b21a8;
+
+  background: linear-gradient(
+    135deg,
+    #f8edff,
+    #f5e7f8
+  );
+
+  border: 2px solid transparent;
+}
+
+.nb-cookie-customize:hover {
+  background: #eed9fa;
+  transform: translateY(-2px);
+}
+
+/* =========================================================
+   CUSTOMIZE PREFERENCES
+   ========================================================= */
+
+.nb-cookie-popup:has(.nb-cookie-settings) {
+  max-width: 750px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 25px;
+  padding: 35px;
+}
+
+.nb-cookie-popup:has(.nb-cookie-settings) .nb-cookie-header {
+  max-width: 100%;
+}
+
+.nb-cookie-settings {
+  width: 100%;
+}
+
+.nb-cookie-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 17px 20px;
+  margin-bottom: 12px;
+
+  background: #fff8fd;
+  border: 1px solid #efd7f5;
+  border-radius: 14px;
+}
+
+.nb-cookie-option h4 {
+  margin: 0 0 5px;
+
+  font-family: "Poppins", sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+
+  color: #6b21a8;
+}
+
+.nb-cookie-option p {
+  margin: 0;
+
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+  line-height: 1.6;
+
+  color: #665775;
+}
+
+.nb-cookie-option input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+
+  accent-color: #6b21a8;
+  cursor: pointer;
+
+  flex-shrink: 0;
+}
+
+.nb-cookie-option input:disabled {
+  cursor: not-allowed;
+}
+
+.nb-cookie-settings .nb-cookie-actions {
+  margin-top: 25px;
+  justify-content: flex-end;
+}
+
+/* =========================================================
+   ANIMATION
+   ========================================================= */
+
+@keyframes nbCookieSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(35px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================================
+   TABLET RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 1100px) {
+  .nb-cookie-popup {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 25px;
+
+    padding: 30px;
+  }
+
+  .nb-cookie-header {
+    max-width: 100%;
+  }
+
+  .nb-cookie-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .nb-cookie-header h2 {
+    font-size: 26px;
+  }
+}
+
+/* =========================================================
+   MOBILE RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 600px) {
+  .nb-cookie-overlay {
+    padding: 15px;
+    align-items: flex-end;
+  }
+
+  .nb-cookie-popup {
+    padding: 25px 20px;
+    border-radius: 20px;
+    gap: 20px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .nb-cookie-header h2 {
+    font-size: 22px;
+    margin-bottom: 10px;
+  }
+
+  .nb-cookie-header p {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .nb-cookie-actions {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 10px;
+  }
+
+  .nb-cookie-actions button {
+    width: 100%;
+    min-height: 48px;
+    font-size: 13px;
+    border-radius: 12px;
+  }
+
+  .nb-cookie-popup:has(.nb-cookie-settings) {
+    padding: 22px 18px;
+    gap: 18px;
+  }
+
+  .nb-cookie-option {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .nb-cookie-option h4 {
+    font-size: 13px;
+  }
+
+  .nb-cookie-option p {
+    font-size: 11px;
+  }
+}
+
+/* =========================================================
+   ACCESSIBILITY
+   ========================================================= */
+
+.nb-cookie-actions button:focus-visible {
+  outline: 3px solid #a855f7;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-cookie-popup {
+    animation: none;
+  }
+
+  .nb-cookie-actions button {
+    transition: none;
+  }
+}
+/* =========================================================
+   COOKIE POPUP — CLOSE BUTTON
+   ========================================================= */
+
+.nb-cookie-close {
+  position: absolute;
+  top: 15px;
+  right: 20px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 35px;
+  height: 35px;
+
+  padding: 0;
+
+  background: transparent;
+  border: none;
+
+  color: #6b21a8;
+  font-family: "Inter", sans-serif;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1;
+
+  cursor: pointer;
+  border-radius: 50%;
+
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.nb-cookie-close:hover {
+  color: #db2777;
+  background: #fce7f3;
+  transform: rotate(90deg);
+}
+
+.nb-cookie-close:focus-visible {
+  outline: 2px solid #a855f7;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .nb-cookie-close {
+    top: 10px;
+    right: 12px;
+
+    width: 30px;
+    height: 30px;
+
+    font-size: 27px;
+  }
+
+  .nb-cookie-header h2 {
+    padding-right: 25px;
+  }
+}
+/* =========================================================
+   NARIBAZAR — COMPACT BOTTOM-RIGHT COOKIE POPUP
+   ========================================================= */
+
+/* Remove full-screen dark overlay and blur */
+.nb-cookie-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+
+  padding: 20px;
+
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+
+  pointer-events: none;
+}
+
+/* Small floating popup */
+.nb-cookie-popup {
+  position: relative;
+
+  width: 100%;
+  max-width: 365px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+
+  gap: 16px;
+  padding: 25px 22px 20px;
+
+  background: #ffffff;
+
+  border: 1.5px solid #ec8bc5;
+  border-radius: 18px;
+
+  box-shadow:
+    0 8px 30px rgba(107, 33, 168, 0.12),
+    0 2px 10px rgba(219, 39, 119, 0.06);
+
+  pointer-events: auto;
+}
+
+/* Heading */
+.nb-cookie-header {
+  width: 100%;
+  max-width: 100%;
+}
+
+.nb-cookie-header h2 {
+  margin: 0 30px 8px 0;
+
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+
+  color: #6b21a8;
+}
+
+/* Description */
+.nb-cookie-header p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #65566f;
+}
+
+/* Buttons */
+.nb-cookie-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+
+  width: 100%;
+  gap: 9px;
+}
+
+/* Common button styling */
+.nb-cookie-actions button {
+  width: 100%;
+  min-height: 40px;
+
+  padding: 9px 14px;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  border-radius: 10px;
+}
+
+/* Accept */
+.nb-cookie-accept {
+  background: linear-gradient(135deg, #6b21a8, #9333ea);
+  color: #ffffff;
+}
+
+/* Reject */
+.nb-cookie-reject {
+  background: #ffffff;
+  border: 1.5px solid #db2777;
+  color: #db2777;
+}
+
+/* Customize */
+.nb-cookie-customize {
+  background: #f8edff;
+  color: #6b21a8;
+  border: 1px solid #ead5fa;
+}
+
+/* =========================================================
+   COMPACT CUSTOMIZE PREFERENCES
+   ========================================================= */
+
+.nb-cookie-popup:has(.nb-cookie-settings) {
+  width: 100%;
+  max-width: 365px;
+
+  flex-direction: column;
+  align-items: stretch;
+
+  padding: 22px 20px;
+  gap: 14px;
+}
+
+.nb-cookie-settings {
+  width: 100%;
+}
+
+.nb-cookie-option {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+
+  border-radius: 10px;
+}
+
+.nb-cookie-option h4 {
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.nb-cookie-option p {
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.nb-cookie-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+
+.nb-cookie-settings .nb-cookie-actions {
+  margin-top: 12px;
+  gap: 8px;
+}
+
+/* Close button */
+.nb-cookie-close {
+  top: 10px;
+  right: 12px;
+
+  width: 28px;
+  height: 28px;
+
+  font-size: 25px;
+}
+
+/* =========================================================
+   MOBILE RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 600px) {
+  .nb-cookie-overlay {
+    padding: 12px;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .nb-cookie-popup,
+  .nb-cookie-popup:has(.nb-cookie-settings) {
+    width: 100%;
+    max-width: 350px;
+
+    padding: 20px 17px;
+    border-radius: 15px;
+
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+
+  .nb-cookie-header h2 {
+    font-size: 17px;
+  }
+
+  .nb-cookie-header p {
+    font-size: 11px;
+  }
+
+  .nb-cookie-actions button {
+    min-height: 38px;
+    font-size: 11px;
+  }
+
+  .nb-cookie-option {
+    padding: 9px 10px;
+  }
+}
+/* =========================================================
+   BLOCK BACKGROUND INTERACTIONS WHILE COOKIE POPUP IS OPEN
+   ========================================================= */
+
+.nb-cookie-overlay {
+  pointer-events: auto;
+}
+
+.nb-cookie-popup {
+  pointer-events: auto;
+}

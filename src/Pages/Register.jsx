@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/api";
@@ -12,8 +12,47 @@ import {
   Phone,
   MapPin,
   Hash,
+  Briefcase,
+  Lock,
+  Eye,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  AlertCircle,
+  Search,
 } from "lucide-react";
 import "./Register.css";
+
+// Custom closed-eye icon with eyelashes, used while the password is hidden.
+function ClosedEye({ size = 19, strokeWidth = 1.8 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M3.2 14.5C5.4 17 8.5 18.4 12 18.4s6.6-1.4 8.8-3.9"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.2 13.8 4.8 11.7M9.1 15.1 8.4 12.7M12 15.5v-2.6M14.9 15.1l.7-2.4M17.8 13.8l1.4-2.1"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 
 // ---------------------------------------------------------------------
 // Backend-connected registration build.
@@ -35,6 +74,13 @@ const STATIC_CATEGORIES = [
   { id: 9, name: "Hospitality" },
   { id: 10, name: "Others" },
 ];
+
+// A category typed in manually ("Others" -> Add) gets a temporary id like
+// "custom-1712345". It is never saved as a new category: on submit the
+// service is stored under "Others" and the typed name becomes its service name.
+const CUSTOM_CATEGORY_PREFIX = "custom-";
+const isCustomCategoryId = (id) =>
+  String(id ?? "").startsWith(CUSTOM_CATEGORY_PREFIX);
 
 // Step 4 — Identity Verification document types.
 const ID_TYPE_OPTIONS = ["Aadhaar", "PAN Card", "Voter ID"];
@@ -79,6 +125,58 @@ const sortCategoriesWithOthersLast = (items = []) => {
 };
 
 // ---------------------------------------------------------------------
+// Password rules — same rules for User and Provider registration.
+// At least 8 characters, 1 uppercase, 1 lowercase, 1 number, 1 special.
+// ---------------------------------------------------------------------
+
+const PASSWORD_RULE_MESSAGE =
+  "Password must have 8+ characters, uppercase, lowercase, number and special character";
+
+const getPasswordChecks = (pw = "") => [
+  { key: "length", label: "At least 8 characters", met: pw.length >= 8 },
+  { key: "upper", label: "One uppercase letter (A-Z)", met: /[A-Z]/.test(pw) },
+  { key: "lower", label: "One lowercase letter (a-z)", met: /[a-z]/.test(pw) },
+  { key: "number", label: "One number (0-9)", met: /\d/.test(pw) },
+  {
+    key: "special",
+    label: "One special character (@ # $ ! % etc.)",
+    met: /[^A-Za-z0-9]/.test(pw),
+  },
+];
+
+// One-line message shown in a popup the first time the user clicks the
+// password box (so the card does not need a long checklist).
+// Shown as bullet points in the "Password Requirements" popup.
+const PASSWORD_INFO_MESSAGE = [
+  "At least 8 characters",
+  "One uppercase letter (A-Z)",
+  "One lowercase letter (a-z)",
+  "One number (0-9)",
+  "One special character (@ # $ ! %)",
+];
+
+// Builds a short "what is missing" message, e.g.
+// "At least one uppercase letter needed."
+const getPasswordMissingMessage = (pw = "") => {
+  const missing = [];
+
+  if (pw.length < 8) missing.push("8 characters");
+  if (!/[A-Z]/.test(pw)) missing.push("one uppercase letter");
+  if (!/[a-z]/.test(pw)) missing.push("one lowercase letter");
+  if (!/\d/.test(pw)) missing.push("one number");
+  if (!/[^A-Za-z0-9]/.test(pw)) missing.push("one special character");
+
+  if (missing.length === 0) return "";
+
+  const list =
+    missing.length === 1
+      ? missing[0]
+      : `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`;
+
+  return `At least ${list} needed.`;
+};
+
+// ---------------------------------------------------------------------
 // Icon confirmation popup — used for moments that should stay on screen until
 // the user acknowledges them (OTP Sent, Email Verified, Account Created),
 // unlike toasts which auto-dismiss. Reuses the app's existing
@@ -90,6 +188,8 @@ const POPUP_ICONS = {
   mail: <MailCheck className="popup-icon" size={48} strokeWidth={1.8} />,
   verified: <ShieldCheck className="popup-icon" size={48} strokeWidth={1.8} />,
   success: <CheckCircle className="popup-icon" size={48} strokeWidth={1.8} />,
+  info: <Info className="popup-icon" size={48} strokeWidth={1.8} />,
+  warning: <AlertCircle className="popup-icon" size={48} strokeWidth={1.8} />,
 };
 
 function ConfirmPopup({
@@ -101,16 +201,24 @@ function ConfirmPopup({
 }) {
   return (
     <div className="popup-overlay icon-popup-overlay">
-      <div className="confirm-popup icon-confirm-popup">
-        <div className="icon-popup-icon-wrap">
+      <div className="confirm-popup icon-confirm-popup svg-confirm-popup">
+        <div className="icon-popup-icon-wrap svg-popup-icon-wrap">
           {POPUP_ICONS[icon] || POPUP_ICONS.success}
         </div>
 
         {title && <h3>{title}</h3>}
 
-        {message && <p>{message}</p>}
+        {Array.isArray(message) ? (
+          <ul className="popup-bullets">
+            {message.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : (
+          message && <p>{message}</p>
+        )}
 
-        <div className="popup-buttons icon-popup-buttons">
+        <div className="popup-buttons icon-popup-buttons svg-popup-buttons">
           <button
             type="button"
             className="popup-confirm"
@@ -187,6 +295,8 @@ function Register() {
     phone: "",
     email: "",
     otp: "",
+    password: "",
+    confirm_password: "",
   });
 
   const [otpVerified, setOtpVerified] =
@@ -194,6 +304,8 @@ function Register() {
 
   const [categories, setCategories] =
     useState(sortCategoriesWithOthersLast(STATIC_CATEGORIES));
+
+  const [databaseSubcategories, setDatabaseSubcategories] = useState([]);
 
   // Custom sub-categories the provider types in themselves, keyed by
   // category name, e.g. { "Food & Catering": ["Live counters"] }.
@@ -226,6 +338,13 @@ function Register() {
     }
   }, [customSubcategories]);
 
+  // "Others" -> manual new category input (Cancel / Add).
+  // The new category is only kept in the form until registration is
+  // submitted; then it is saved in the database (see handleRegister).
+  const [showAddCategoryInput, setShowAddCategoryInput] = useState(false);
+  const [newCategoryText, setNewCategoryText] = useState("");
+  const [newCategoryError, setNewCategoryError] = useState("");
+
   const [
     showAddSubcategoryInput,
     setShowAddSubcategoryInput,
@@ -239,6 +358,13 @@ function Register() {
   // Custom dropdown state + keyboard navigation
   const [openDropdown, setOpenDropdown] = useState(null);
   const [activeDropdownIndex, setActiveDropdownIndex] = useState(0);
+
+  // Text typed in the Category / Sub-category search box.
+  const [dropdownQuery, setDropdownQuery] = useState("");
+
+  useEffect(() => {
+    setDropdownQuery("");
+  }, [openDropdown]);
 
   // Close Category/Sub-category dropdowns when clicking outside.
   useEffect(() => {
@@ -255,6 +381,19 @@ function Register() {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
   }, []);
+
+  // The sub-category field sits lower in the scrolling card than Category,
+  // so its menu used to open partly out of view. Scroll it into view on open.
+  const subcategoryMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (openDropdown === "subcategory" && subcategoryMenuRef.current) {
+      subcategoryMenuRef.current.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }
+  }, [openDropdown]);
 
   // ---------------- PROVIDER DATA ----------------
 
@@ -280,7 +419,82 @@ function Register() {
 
       id_type: "",
       id_document: null,
+
+      experience: "",
+
+      password: "",
+      confirm_password: "",
     });
+
+  // Password helpers (provider Step 2 — shown after the email OTP is verified)
+  const [showProviderPassword, setShowProviderPassword] = useState(false);
+  const [showUserPassword, setShowUserPassword] = useState(false);
+  const [showUserConfirm, setShowUserConfirm] = useState(false);
+
+  // The "password requirements" popup opens only the first time the user
+  // clicks the password box; after that it stays quiet.
+  const [passwordInfoShown, setPasswordInfoShown] = useState(false);
+  const [showProviderConfirm, setShowProviderConfirm] = useState(false);
+
+  // ---------------- PROVIDER CARD SCROLL BUTTON ----------------
+  // The provider card scrolls internally (overflow:auto). This floating
+  // button scrolls it down while there is more content below, and flips to
+  // "scroll up" once the bottom is reached.
+  const providerCardRef = useRef(null);
+  const [scrollBtn, setScrollBtn] = useState("hidden"); // hidden | down | up
+
+  const updateScrollBtn = () => {
+    const el = providerCardRef.current;
+    if (!el) return;
+
+    const overflowing = el.scrollHeight - el.clientHeight > 24;
+    if (!overflowing) {
+      setScrollBtn((prev) => (prev === "hidden" ? prev : "hidden"));
+      return;
+    }
+
+    const atBottom =
+      el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
+    const next = atBottom ? "up" : "down";
+    setScrollBtn((prev) => (prev === next ? prev : next));
+  };
+
+  useEffect(() => {
+    updateScrollBtn();
+  });
+
+  useEffect(() => {
+    window.addEventListener("resize", updateScrollBtn);
+    return () => window.removeEventListener("resize", updateScrollBtn);
+  }, []);
+
+  const handleScrollBtnClick = () => {
+    const el = providerCardRef.current;
+    if (!el) return;
+
+    if (scrollBtn === "up") {
+      el.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      el.scrollBy({
+        top: Math.max(el.clientHeight * 0.8, 160),
+        behavior: "smooth",
+      });
+    }
+  };
+
+  const isPasswordValid = (pw = "") =>
+    getPasswordChecks(pw).every((rule) => rule.met);
+
+  // 0–4 score for the thin strength line under the password field.
+  // Counts how many of the 5 rules are met (all 5 = full green bar).
+  const passwordStrength = (pw = "") => {
+    if (!pw) return 0;
+    const metCount = getPasswordChecks(pw).filter((rule) => rule.met).length;
+    if (metCount <= 2) return 1;
+    if (metCount === 3) return 2;
+    if (metCount === 4) return 3;
+    return 4;
+  };
 
   // ---------------- PORTFOLIO PREVIEW (Step 3) ----------------
   // Small thumbnail row, paged with arrows (no scrolling). Object URLs are
@@ -413,6 +627,23 @@ function Register() {
     return errs;
   };
 
+  // Password + confirm password rules for the user registration form.
+  const userPasswordErrors = () => {
+    const errs = {};
+
+    if (!isPasswordValid(userData.password)) {
+      errs.password = PASSWORD_RULE_MESSAGE;
+    }
+
+    if (!userData.confirm_password) {
+      errs.confirm_password = "Please confirm your password";
+    } else if (userData.confirm_password !== userData.password) {
+      errs.confirm_password = "Passwords do not match";
+    }
+
+    return errs;
+  };
+
   const userOtpErrors = () => {
     const errs = {};
 
@@ -430,7 +661,9 @@ function Register() {
 
   const isUserBasicValid =
     Object.keys(userStep1Errors()).length ===
-    0;
+      0 &&
+    Object.keys(userPasswordErrors()).length ===
+      0;
 
   // ---- PROVIDER FLOW ----
 
@@ -476,6 +709,20 @@ function Register() {
         "Enter a valid 6-digit pincode";
     }
 
+    if (!isPasswordValid(providerData.password)) {
+      errs.password = PASSWORD_RULE_MESSAGE;
+    }
+
+    if (!providerData.confirm_password) {
+      errs.confirm_password =
+        "Please confirm your password";
+    } else if (
+      providerData.confirm_password !== providerData.password
+    ) {
+      errs.confirm_password =
+        "Passwords do not match";
+    }
+
     return errs;
   };
 
@@ -490,10 +737,112 @@ function Register() {
     return errs;
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadSubcategories = async () => {
+      if (!providerData.category || isCustomCategoryId(providerData.category)) {
+        setDatabaseSubcategories([]);
+        return;
+      }
+      try {
+        const response = await api.get(`/subcategories/category/${providerData.category}`);
+        const rows = Array.isArray(response.data) ? response.data : [];
+        if (!cancelled) setDatabaseSubcategories(rows);
+      } catch (error) {
+        console.error("Subcategory loading error:", error);
+        if (!cancelled) setDatabaseSubcategories([]);
+      }
+    };
+    loadSubcategories();
+    return () => { cancelled = true; };
+  }, [providerData.category]);
+
   const getSelectedCategoryName = (categoryId) =>
     categories.find(
       (cat) => String(cat.id) === String(categoryId)
     )?.name;
+
+  const isOthersSelected =
+    String(getSelectedCategoryName(providerData.category) || "")
+      .trim()
+      .toLowerCase() === "others";
+
+  // Show the "new category" input as soon as "Others" is chosen.
+  useEffect(() => {
+    setShowAddCategoryInput(isOthersSelected);
+    if (!isOthersSelected) {
+      setNewCategoryText("");
+      setNewCategoryError("");
+    }
+  }, [isOthersSelected]);
+
+  const handleCancelAddCategory = () => {
+    setNewCategoryText("");
+    setNewCategoryError("");
+    setShowAddCategoryInput(false);
+    setProviderData((prev) => ({
+      ...prev,
+      category: "",
+      subcategories: [],
+    }));
+  };
+
+  const handleAddCategory = () => {
+    const name = newCategoryText.replace(/\s+/g, " ").trim();
+
+    if (name.length < 2) {
+      setNewCategoryError("Enter at least 2 characters");
+      return;
+    }
+
+    if (!/^[A-Za-z0-9&\-,' ]+$/.test(name)) {
+      setNewCategoryError(
+        "Use only letters, numbers, spaces and & - , '"
+      );
+      return;
+    }
+
+    if (name.toLowerCase() === "others") {
+      setNewCategoryError("Enter a specific category name");
+      return;
+    }
+
+    // If the category already exists, just select it.
+    const existing = categories.find(
+      (cat) => cat.name.trim().toLowerCase() === name.toLowerCase()
+    );
+
+    if (existing) {
+      setProviderData((prev) => ({
+        ...prev,
+        category: existing.id,
+        subcategories: [],
+      }));
+      setNewCategoryText("");
+      setNewCategoryError("");
+      return;
+    }
+
+    const customId = `${CUSTOM_CATEGORY_PREFIX}${Date.now()}`;
+
+    // Only one pending new category at a time.
+    setCategories((prev) =>
+      sortCategoriesWithOthersLast([
+        ...prev.filter((cat) => !cat.isCustom),
+        { id: customId, name, isCustom: true },
+      ])
+    );
+
+    setProviderData((prev) => ({
+      ...prev,
+      category: customId,
+      subcategories: [],
+    }));
+
+    setNewCategoryText("");
+    setNewCategoryError("");
+    markTouched("category");
+  };
 
   const step3Errors = () => {
     const errs = {};
@@ -509,7 +858,15 @@ function Register() {
       );
 
     if (
+      String(selectedCategoryName || "").trim().toLowerCase() === "others"
+    ) {
+      errs.newCategory =
+        "Add your new category name, or choose another category";
+    }
+
+    if (
       selectedCategoryName &&
+      String(selectedCategoryName).trim().toLowerCase() !== "others" &&
       (!providerData.subcategories ||
         providerData.subcategories
           .length === 0)
@@ -579,6 +936,8 @@ function Register() {
   const step4Errors = () => {
     const errs = {};
 
+    // Experience is OPTIONAL - no validation error when it is left empty.
+
     if (!providerData.id_type) {
       errs.id_type =
         "ID type is mandatory";
@@ -632,6 +991,14 @@ function Register() {
         ...prev,
         [currentStep]: true,
       }));
+
+      // Step 1 has the password: tell the user what is missing.
+      if (
+        currentStep === 1 &&
+        !isPasswordValid(providerData.password)
+      ) {
+        showPasswordMissingPopup(providerData.password);
+      }
     }
   };
 
@@ -741,15 +1108,52 @@ function Register() {
           "/categories/"
         );
 
-        const raw =
-          response.data?.data ??
-          response.data;
+        const responseData = response.data;
+        const raw = Array.isArray(responseData)
+          ? responseData
+          : Array.isArray(responseData?.data)
+            ? responseData.data
+            : Array.isArray(responseData?.categories)
+              ? responseData.categories
+              : Array.isArray(responseData?.items)
+                ? responseData.items
+                : Array.isArray(responseData?.results)
+                  ? responseData.results
+                  : Array.isArray(responseData?.data?.categories)
+                    ? responseData.data.categories
+                    : [];
 
-        if (
-          Array.isArray(raw) &&
-          raw.length > 0
-        ) {
-          setCategories(sortCategoriesWithOthersLast(raw));
+        const normalizedCategories = raw
+          .map((category) => ({
+            ...category,
+            id: category.id ?? category.category_id,
+            name: String(
+              category.name ?? category.category_name ?? category.title ?? ""
+            ).trim(),
+          }))
+          .filter((category) => category.id != null && category.name)
+          .filter((category, index, list) =>
+            list.findIndex(
+              (item) =>
+                String(item.id) === String(category.id) ||
+                item.name.toLowerCase() === category.name.toLowerCase()
+            ) === index
+          );
+
+        if (normalizedCategories.length > 0) {
+          setCategories((previous) =>
+            sortCategoriesWithOthersLast([
+              ...normalizedCategories,
+              ...previous.filter(
+                (cat) =>
+                  cat.isCustom &&
+                  !normalizedCategories.some(
+                    (item) =>
+                      item.name.toLowerCase() === cat.name.toLowerCase()
+                  )
+              ),
+            ])
+          );
         }
       } catch (error) {
         console.error(
@@ -810,7 +1214,14 @@ function Register() {
         ...prev,
         full_name: true,
         email: true,
+        user_password: true,
+        user_confirm_password: true,
       }));
+
+      // Tell the user what is missing in the password.
+      if (!isPasswordValid(userData.password)) {
+        showPasswordMissingPopup(userData.password);
+      }
 
       return;
     }
@@ -876,7 +1287,7 @@ function Register() {
         icon: "mail",
         title: "OTP Sent",
         message:
-          "We've sent a 6-digit verification code to your email. Please check your inbox.",
+          "We've sent a 6-digit NariBazar verification code to your email. Please check your inbox.",
       });
     } catch (error) {
       console.error(
@@ -967,7 +1378,7 @@ function Register() {
         icon: "mail",
         title: "OTP Sent",
         message:
-          "A new 6-digit verification code was sent to your email.",
+          "A new 6-digit NariBazar verification code was sent to your email.",
       });
     } catch (error) {
       console.error(
@@ -986,49 +1397,29 @@ function Register() {
     }
   };
 
-  const handleUserRegister = async () => {
+  // Step A — verify the email OTP only. The account is NOT created yet;
+  // the password field unlocks after this succeeds.
+  const handleUserVerifyOtp = async () => {
     const errs = userOtpErrors();
 
-    if (
-      Object.keys(errs).length > 0
-    ) {
-      setTouched((prev) => ({
-        ...prev,
-        otp: true,
-      }));
-
+    if (Object.keys(errs).length > 0) {
+      setTouched((prev) => ({ ...prev, otp: true }));
       return;
     }
 
-    const cleanEmail =
-      userData.email.trim().toLowerCase();
-
-    const cleanOtp =
-      userData.otp
-        .replace(/\D/g, "")
-        .slice(0, 6);
+    const cleanEmail = userData.email.trim().toLowerCase();
+    const cleanOtp = userData.otp.replace(/\D/g, "").slice(0, 6);
 
     try {
-      const verifyResponse =
-        await api.post(
-          "/auth/verify-otp",
-          {
-            email: cleanEmail,
-            otp: cleanOtp,
-          }
-        );
+      const verifyResponse = await api.post("/auth/verify-otp", {
+        email: cleanEmail,
+        otp: cleanOtp,
+      });
 
-      const verifyData =
-        verifyResponse.data || {};
+      const verifyData = verifyResponse.data || {};
 
       if (!verifyData.success) {
-        showToast(
-          verifyData.message ||
-            "Invalid OTP.",
-          "error",
-          3200,
-          "invalid"
-        );
+        showToast(verifyData.message || "Invalid OTP.", "error", 3200, "invalid");
         return;
       }
 
@@ -1053,34 +1444,68 @@ function Register() {
         return;
       }
 
-      const registerResponse =
-        await api.post(
-          "/users/register",
-          {
-            full_name:
-              userData.full_name.trim(),
-              phone: userData.phone.trim(),
-            email: cleanEmail,
-          }
-        );
+      setUserOtpStage("verified");
 
-      const registerData =
-        registerResponse.data || {};
+      showToast(
+        "Email verified. Click Create Account to finish.",
+        "success",
+        3200,
+        "success"
+      );
+    } catch (error) {
+      console.error("User OTP verification error:", error);
 
-      if (
-        registerData.success === false
-      ) {
+      const detail = error.response?.data?.detail;
+
+      showToast(
+        typeof detail === "string"
+          ? detail
+          : error.response?.data?.message || "OTP verification failed.",
+        "error",
+        3200,
+        "error"
+      );
+    }
+  };
+
+  // Step B — create the account with the chosen password.
+  const handleUserRegister = async () => {
+    if (userOtpStage !== "verified") {
+      showToast("Please verify your email OTP first.", "warning", 3200, "warning");
+      return;
+    }
+
+    if (Object.keys(userPasswordErrors()).length > 0) {
+      setTouched((prev) => ({
+        ...prev,
+        user_password: true,
+        user_confirm_password: true,
+      }));
+      return;
+    }
+
+    const cleanEmail = userData.email.trim().toLowerCase();
+
+    try {
+      const registerResponse = await api.post("/users/register", {
+        full_name: userData.full_name.trim(),
+        phone: userData.phone.trim(),
+        email: cleanEmail,
+        // Hashed by the backend (bcrypt/argon2) — never store plain text.
+        password: userData.password,
+      });
+
+      const registerData = registerResponse.data || {};
+
+      if (registerData.success === false) {
         showToast(
-          registerData.message ||
-            "Unable to register.",
+          registerData.message || "Unable to register.",
           "error",
           3200,
           "error"
         );
         return;
       }
-
-      setUserOtpStage("verified");
 
       setIconPopup({
         icon: "success",
@@ -1090,20 +1515,14 @@ function Register() {
         onOk: () => navigate("/login"),
       });
     } catch (error) {
-      console.error(
-        "User registration error:",
-        error
-      );
+      console.error("User registration error:", error);
 
-      const detail =
-        error.response?.data?.detail;
+      const detail = error.response?.data?.detail;
 
       showToast(
         typeof detail === "string"
           ? detail
-          : error.response?.data
-              ?.message ||
-            "Registration failed.",
+          : error.response?.data?.message || "Registration failed.",
         "error",
         3200,
         "error"
@@ -1187,7 +1606,7 @@ function Register() {
         icon: "mail",
         title: "OTP Sent",
         message:
-          "We've sent a 6-digit verification code to your email. Please check your inbox.",
+          "We've sent a 6-digit NariBazar verification code to your email. Please check your inbox.",
       });
     } catch (error) {
       console.error(
@@ -1281,7 +1700,7 @@ function Register() {
         icon: "mail",
         title: "OTP Sent",
         message:
-          "A new 6-digit verification code was sent to your email.",
+          "A new 6-digit NariBazar verification code was sent to your email.",
       });
     } catch (error) {
       console.error(
@@ -1424,11 +1843,17 @@ function Register() {
           .trim()
           .toLowerCase();
 
-      const categoryId = Number(
+      const pendingCategory = categories.find(
+        (cat) =>
+          cat.isCustom &&
+          String(cat.id) === String(providerData.category)
+      );
+
+      let categoryId = Number(
         providerData.category
       );
 
-      if (!categoryId) {
+      if (!pendingCategory && !categoryId) {
         throw new Error(
           "Please select a valid category."
         );
@@ -1491,6 +1916,58 @@ function Register() {
         });
       }
 
+      // A manually typed category ("Others" -> Add) is NOT created as a new
+      // category. The service is saved under the real "Others" category and
+      // the typed name is kept as the service name. So Explore, the header
+      // Explore menu, category pills and filters show it ONLY under "Others".
+      // Real (separate) categories are added by the Admin only.
+      if (pendingCategory) {
+        let othersCategory = categories.find(
+          (cat) =>
+            !cat.isCustom &&
+            String(cat.name || "").trim().toLowerCase() === "others"
+        );
+
+        try {
+          // Always use the real id from the database, not the static fallback.
+          const listResponse = await api.get("/categories/");
+          const payload = listResponse.data?.data ?? listResponse.data;
+          const rows = Array.isArray(payload)
+            ? payload
+            : payload?.categories ?? payload?.items ?? payload?.results ?? [];
+
+          const foundOthers = (Array.isArray(rows) ? rows : []).find(
+            (item) =>
+              String(item?.name ?? item?.category_name ?? "")
+                .trim()
+                .toLowerCase() === "others"
+          );
+
+          if (foundOthers) {
+            othersCategory = {
+              id: foundOthers.id ?? foundOthers.category_id,
+              name: foundOthers.name ?? foundOthers.category_name,
+            };
+          }
+        } catch (listError) {
+          console.error("Unable to load categories for Others:", listError);
+        }
+
+        if (!othersCategory?.id) {
+          throw new Error(
+            "Unable to find the Others category. Please try again."
+          );
+        }
+
+        categoryId = Number(othersCategory.id);
+      }
+
+      if (!categoryId) {
+        throw new Error(
+          "Please select a valid category."
+        );
+      }
+
       // Create provider.
       const providerResponse =
         await api.post(
@@ -1513,6 +1990,12 @@ function Register() {
               providerData.service_bio.trim(),
             id_type:
               providerData.id_type,
+            // Optional field: an empty value is saved as 0.
+            experience_years:
+              Number(providerData.experience) || 0,
+            // Hashed by the backend (bcrypt/argon2) — never store plain text.
+            password:
+              providerData.password,
             id_document_url:
               idDocumentUrl,
             profile_image:
@@ -1524,7 +2007,9 @@ function Register() {
         providerResponse.data
           ?.provider_id ??
         providerResponse.data
-          ?.provider?.id;
+          ?.provider?.id ??
+        providerResponse.data?.data?.id ??
+        providerResponse.data?.id;
 
       if (!providerId) {
         throw new Error(
@@ -1545,9 +2030,39 @@ function Register() {
       // ServiceCreateSchema requires service_name.
       // Use the selected category name as the main service name,
       // while branch_title is stored as custom_service_title.
+      // For a manually typed category the typed name is the service name
+      // (the category itself stays "Others").
       const serviceName =
+        pendingCategory?.name ||
         selectedCategory?.name ||
         providerData.branch_title.trim();
+
+      // Save manually typed sub-categories in the database so they show in
+      // Explore, the dashboard "Add service" form and the admin panel.
+      const knownSubcategoryNames = new Set(
+        [
+          ...(SUBCATEGORIES_MAP[serviceName] || []),
+          ...databaseSubcategories.map((item) => item.name),
+        ].map((name) => String(name).trim().toLowerCase())
+      );
+
+      for (const subName of providerData.subcategories) {
+        if (knownSubcategoryNames.has(String(subName).trim().toLowerCase())) {
+          continue;
+        }
+
+        try {
+          await api.post("/subcategories/", {
+            category_id: categoryId,
+            name: subName,
+          });
+        } catch (subError) {
+          // "Already exists" is fine — the service still keeps the name.
+          console.error("Sub-category save skipped:", subError);
+        }
+      }
+
+      window.dispatchEvent(new Event("categoriesChange"));
 
       const serviceResponse =
         await api.post(
@@ -1573,7 +2088,10 @@ function Register() {
         );
 
       const serviceId =
-        serviceResponse.data?.data?.id;
+        serviceResponse.data?.data?.id ??
+        serviceResponse.data?.service_id ??
+        serviceResponse.data?.service?.id ??
+        serviceResponse.data?.id;
 
       if (!serviceId) {
         throw new Error(
@@ -1685,13 +2203,47 @@ function Register() {
   // once the user has acknowledged the message.
   const [iconPopup, setIconPopup] = useState(null);
 
+  // Popup shown the first time the password box is clicked.
+  const handlePasswordFocus = (event) => {
+    if (passwordInfoShown) return;
+
+    const input = event.target;
+
+    setPasswordInfoShown(true);
+
+    setIconPopup({
+      icon: "info",
+      title: "Password Requirements",
+      message: PASSWORD_INFO_MESSAGE,
+      // Put the cursor back in the password box after OK.
+      onOk: () => input.focus(),
+    });
+  };
+
+  // Popup shown when the user tries to continue with a weak password.
+  const showPasswordMissingPopup = (pw) => {
+    const message = getPasswordMissingMessage(pw);
+
+    if (!message) return;
+
+    setIconPopup({
+      icon: "warning",
+      title: "Password Requirement",
+      message,
+    });
+  };
+
   const closeIconPopup = () => {
     const followUp = iconPopup?.onOk;
     setIconPopup(null);
     if (followUp) followUp();
   };
 
-  const ErrorText = ({ field }) => {
+  // Keep ErrorText's identity stable across renders. If it is re-created on
+  // every render React remounts it each time, which restarts the blink
+  // animation and makes the message flicker/disappear.
+  const renderErrorTextRef = useRef(null);
+  renderErrorTextRef.current = ({ field }) => {
     const errs =
       getStepErrors(step);
 
@@ -1706,6 +2258,11 @@ function Register() {
       </p>
     );
   };
+
+  const ErrorText = useCallback(
+    (props) => renderErrorTextRef.current(props),
+    []
+  );
 
   return (
     <div className="register-container">
@@ -1750,8 +2307,9 @@ function Register() {
   <input
     type="text"
     placeholder="Enter your full name"
+    readOnly={userOtpStage === "verified"}
     value={userData.full_name}
-    autoComplete="name"
+    autoComplete="off"
     onBlur={() => markTouched("full_name")}
     className={
       (touched.full_name || otpSent) &&
@@ -1784,7 +2342,8 @@ function Register() {
   <input
     type="tel"
     placeholder="Phone Number"
-    autoComplete="tel"
+    readOnly={userOtpStage === "verified"}
+    autoComplete="off"
     inputMode="numeric"
     maxLength={10}
     value={userData.phone}
@@ -1807,7 +2366,8 @@ function Register() {
   <input
     type="email"
     placeholder="Enter your email address"
-    autoComplete="email"
+    readOnly={userOtpStage === "verified"}
+    autoComplete="off"
     value={userData.email}
     onBlur={() => markTouched("email")}
     className={
@@ -1832,6 +2392,105 @@ function Register() {
   </p>
 )}
 
+{/* SET PASSWORD */}
+<div className="set-password-section">
+  <div className="input-icon-wrap set-password-wrap">
+    <Lock className="input-icon" size={21} strokeWidth={2} />
+
+    <input
+      type={showUserPassword ? "text" : "password"}
+      className={`password-input${
+        (touched.user_password || otpSent) &&
+        userPasswordErrors().password
+          ? " input-error"
+          : ""
+      }`}
+      placeholder="Set Password"
+      autoComplete="new-password"
+      maxLength={64}
+      readOnly={userOtpStage === "verified"}
+      value={userData.password}
+      onFocus={handlePasswordFocus}
+      onBlur={() => markTouched("user_password")}
+      onChange={(e) =>
+        setUserData({
+          ...userData,
+          password: e.target.value.replace(/\s/g, ""),
+        })
+      }
+    />
+
+    <button
+      type="button"
+      className="password-toggle"
+      aria-label={showUserPassword ? "Hide password" : "Show password"}
+      onClick={() => setShowUserPassword((v) => !v)}
+    >
+      {showUserPassword ? (
+        <ClosedEye size={19} strokeWidth={2} />
+      ) : (
+        <Eye size={19} strokeWidth={2} />
+      )}
+    </button>
+  </div>
+
+  <div className="password-strength" aria-hidden="true">
+    <span
+      className={`password-strength-bar strength-${passwordStrength(
+        userData.password
+      )}`}
+    />
+  </div>
+
+
+  {/* CONFIRM PASSWORD */}
+  <div className="input-icon-wrap set-password-wrap confirm-password-wrap">
+    <Lock className="input-icon" size={21} strokeWidth={2} />
+
+    <input
+      type={showUserConfirm ? "text" : "password"}
+      className={`password-input${
+        (touched.user_confirm_password || otpSent) &&
+        userPasswordErrors().confirm_password
+          ? " input-error"
+          : ""
+      }`}
+      placeholder="Confirm Password"
+      autoComplete="new-password"
+      maxLength={64}
+      readOnly={userOtpStage === "verified"}
+      value={userData.confirm_password}
+      onBlur={() => markTouched("user_confirm_password")}
+      onChange={(e) =>
+        setUserData({
+          ...userData,
+          confirm_password: e.target.value.replace(/\s/g, ""),
+        })
+      }
+    />
+
+    <button
+      type="button"
+      className="password-toggle"
+      aria-label={showUserConfirm ? "Hide password" : "Show password"}
+      onClick={() => setShowUserConfirm((v) => !v)}
+    >
+      {showUserConfirm ? (
+        <ClosedEye size={19} strokeWidth={2} />
+      ) : (
+        <Eye size={19} strokeWidth={2} />
+      )}
+    </button>
+  </div>
+
+  {(touched.user_confirm_password || otpSent) &&
+    userPasswordErrors().confirm_password && (
+      <p className="field-error">
+        {userPasswordErrors().confirm_password}
+      </p>
+    )}
+</div>
+
   <div className="otp-step">
 
   <h2 className="step-heading">
@@ -1853,6 +2512,7 @@ function Register() {
 
     <button
       className="send-otp-small-btn"
+      disabled={userOtpStage === "verified"}
       onClick={handleUserSendOtp}
     >
       Send OTP
@@ -1868,7 +2528,7 @@ function Register() {
     inputMode="numeric"
     placeholder="Enter 6-digit OTP"
     value={userData.otp}
-    disabled={userOtpStage === "idle"}
+    disabled={userOtpStage === "idle" || userOtpStage === "verified"}
     className="otp-input"
     onChange={(e) =>
       setUserData({
@@ -1880,15 +2540,30 @@ function Register() {
 
 
   <button
-    className="verify-otp-btn"
+    className={`verify-otp-btn${
+      userOtpStage === "verified" ? " otp-verified" : ""
+    }`}
     disabled={
       Object.keys(userOtpErrors()).length > 0 ||
       userOtpStage === "verified"
     }
-    onClick={handleUserRegister}
+    onClick={handleUserVerifyOtp}
   >
-    Verify & Register
+    {userOtpStage === "verified" ? "Verified ✓" : "Verify OTP"}
   </button>
+
+  {/* ================= CREATE ACCOUNT (appears after OTP verify) ================= */}
+  {userOtpStage === "verified" && (
+    <button
+      className="verify-otp-btn"
+      disabled={
+        Object.keys(userPasswordErrors()).length > 0
+      }
+      onClick={handleUserRegister}
+    >
+      Create Account
+    </button>
+  )}
 
               {userOtpStage !==
                 "idle" &&
@@ -2043,7 +2718,11 @@ function Register() {
             </button>
           </div>
 
-          <div className="register-card provider-card">
+          <div
+            className="register-card provider-card"
+            ref={providerCardRef}
+            onScroll={updateScrollBtn}
+          >
             {/* STEP 1 */}
 
             {step === 1 && (
@@ -2060,6 +2739,7 @@ function Register() {
   <input
     type="text"
     placeholder="Full Name"
+    autoComplete="off"
     value={providerData.full_name}
 
     onBlur={() =>
@@ -2097,7 +2777,7 @@ function Register() {
   <input
     type="tel"
     placeholder="Phone Number"
-    autoComplete="tel"
+    autoComplete="off"
     inputMode="numeric"
     maxLength={10}
     value={providerData.phone || ""}
@@ -2140,7 +2820,8 @@ function Register() {
   <input
     type="email"
     placeholder="Email Address"
-    autoComplete="email"
+    readOnly={otpVerified}
+    autoComplete="off"
     value={providerData.email}
 
     onBlur={() =>
@@ -2246,6 +2927,98 @@ function Register() {
 </div>
 
 <ErrorText field="pincode" />
+
+{/* ================= PASSWORD ================= */}
+
+<div className="set-password-section">
+  <div className="input-icon-wrap provider-input set-password-wrap">
+    <Lock className="input-icon" size={21} strokeWidth={2} />
+
+    <input
+      type={showProviderPassword ? "text" : "password"}
+      className={`password-input${
+        shouldShowError("password") && step1Errors().password
+          ? " input-error"
+          : ""
+      }`}
+      placeholder="Set Password"
+      autoComplete="new-password"
+      maxLength={64}
+      value={providerData.password}
+      onFocus={handlePasswordFocus}
+      onBlur={() => markTouched("password")}
+      onChange={(e) =>
+        setProviderData((prev) => ({
+          ...prev,
+          password: e.target.value.replace(/\s/g, ""),
+        }))
+      }
+    />
+
+    <button
+      type="button"
+      className="password-toggle"
+      aria-label={showProviderPassword ? "Hide password" : "Show password"}
+      onClick={() => setShowProviderPassword((v) => !v)}
+    >
+      {showProviderPassword ? (
+        <ClosedEye size={19} strokeWidth={2} />
+      ) : (
+        <Eye size={19} strokeWidth={2} />
+      )}
+    </button>
+  </div>
+
+  <div className="password-strength" aria-hidden="true">
+    <span
+      className={`password-strength-bar strength-${passwordStrength(
+        providerData.password
+      )}`}
+    />
+  </div>
+
+
+  {/* ================= CONFIRM PASSWORD ================= */}
+  <div className="input-icon-wrap provider-input set-password-wrap confirm-password-wrap">
+    <Lock className="input-icon" size={21} strokeWidth={2} />
+
+    <input
+      type={showProviderConfirm ? "text" : "password"}
+      className={`password-input${
+        shouldShowError("confirm_password") &&
+        step1Errors().confirm_password
+          ? " input-error"
+          : ""
+      }`}
+      placeholder="Confirm Password"
+      autoComplete="new-password"
+      maxLength={64}
+      value={providerData.confirm_password}
+      onBlur={() => markTouched("confirm_password")}
+      onChange={(e) =>
+        setProviderData((prev) => ({
+          ...prev,
+          confirm_password: e.target.value.replace(/\s/g, ""),
+        }))
+      }
+    />
+
+    <button
+      type="button"
+      className="password-toggle"
+      aria-label={showProviderConfirm ? "Hide password" : "Show password"}
+      onClick={() => setShowProviderConfirm((v) => !v)}
+    >
+      {showProviderConfirm ? (
+        <ClosedEye size={19} strokeWidth={2} />
+      ) : (
+        <Eye size={19} strokeWidth={2} />
+      )}
+    </button>
+  </div>
+
+  <ErrorText field="confirm_password" />
+</div>
               </>
             )}
 
@@ -2377,192 +3150,150 @@ function Register() {
                   <div className="service-config-row">
                     <div className="service-config-field">
                       <label>
-                        Core Trade Skill
-                        Classification
+                        Category
                       </label>
 
                       <div
-                        className={`custom-dropdown ${
+                        className={`custom-dropdown category-search-dropdown ${
                           openDropdown === "category" ? "is-open" : ""
-                        } ${
-                          shouldShowError("category") && step3Errors().category
-                            ? "input-error"
-                            : ""
                         }`}
                       >
-                        <button
-                          type="button"
-                          className="custom-dropdown-trigger"
-                          aria-haspopup="listbox"
-                          aria-expanded={openDropdown === "category"}
-                          onClick={() => {
-                            if (openDropdown === "category") {
-                              setOpenDropdown(null);
-                              setActiveDropdownIndex(0);
-                              return;
-                            }
+                        {(() => {
+                          const isOpen = openDropdown === "category";
+                          const selectedName =
+                            getSelectedCategoryName(providerData.category) || "";
+                          const q = dropdownQuery.trim().toLowerCase();
+                          const filteredCategories =
+                            isOpen && q
+                              ? categories.filter((cat) =>
+                                  String(cat.name).toLowerCase().includes(q)
+                                )
+                              : categories;
 
-                            const selectedIndex = providerData.category
-                              ? categories.findIndex(
-                                  (cat) =>
-                                    String(cat.id) ===
-                                    String(providerData.category)
-                                ) + 1
-                              : 0;
+                          const selectCategory = (cat) => {
+                            setProviderData((prev) => ({
+                              ...prev,
+                              category: cat.id,
+                              subcategories: [],
+                            }));
+                            setShowAddSubcategoryInput(false);
+                            setNewSubcategoryText("");
+                            setOpenDropdown(null);
+                            setActiveDropdownIndex(0);
+                          };
 
-                            setActiveDropdownIndex(
-                              selectedIndex > 0 ? selectedIndex : 0
-                            );
-                            setOpenDropdown("category");
-                            markTouched("category");
-                          }}
-                          onKeyDown={(e) => {
-                            const totalOptions = categories.length + 1;
-
-                            if (e.key === "ArrowDown") {
-                              e.preventDefault();
+                          const openMenu = () => {
+                            if (openDropdown !== "category") {
                               setOpenDropdown("category");
-                              setActiveDropdownIndex(
-                                (prev) => (prev + 1) % totalOptions
-                              );
-                              return;
-                            }
-
-                            if (e.key === "ArrowUp") {
-                              e.preventDefault();
-                              setOpenDropdown("category");
-                              setActiveDropdownIndex(
-                                (prev) =>
-                                  (prev - 1 + totalOptions) % totalOptions
-                              );
-                              return;
-                            }
-
-                            if (e.key === "Escape") {
-                              e.preventDefault();
-                              setOpenDropdown(null);
                               setActiveDropdownIndex(0);
-                              return;
+                              markTouched("category");
                             }
+                          };
 
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
+                          return (
+                            <>
+                              <div className="dropdown-search-box category-dropdown-search-box">
+                                <Search
+                                  className="dropdown-search-icon"
+                                  size={16}
+                                  strokeWidth={2}
+                                />
 
-                              if (openDropdown !== "category") {
-                                setOpenDropdown("category");
-                                return;
-                              }
-
-                              if (activeDropdownIndex === 0) {
-                                setProviderData((prev) => ({
-                                  ...prev,
-                                  category: "",
-                                  subcategories: [],
-                                }));
-                              } else {
-                                const selectedCategory =
-                                  categories[activeDropdownIndex - 1];
-
-                                if (selectedCategory) {
-                                  setProviderData((prev) => ({
-                                    ...prev,
-                                    category: selectedCategory.id,
-                                    subcategories: [],
-                                  }));
-                                }
-                              }
-
-                              setShowAddSubcategoryInput(false);
-                              setNewSubcategoryText("");
-                              setOpenDropdown(null);
-                              setActiveDropdownIndex(0);
-                            }
-                          }}
-                        >
-                          <span>
-                            {providerData.category
-                              ? getSelectedCategoryName(providerData.category)
-                              : "-- Select Category --"}
-                          </span>
-
-                          
-                        </button>
-
-                        {openDropdown === "category" && (
-                          <div
-                            className="custom-dropdown-menu"
-                            role="listbox"
-                          >
-                            <div
-                              role="option"
-                              aria-selected={!providerData.category}
-                              className={`custom-dropdown-option placeholder-option ${
-                                activeDropdownIndex === 0
-                                  ? "keyboard-active"
-                                  : ""
-                              } ${
-                                !providerData.category ? "selected" : ""
-                              }`}
-                              onMouseEnter={() => setActiveDropdownIndex(0)}
-                              onClick={() => {
-                                setProviderData((prev) => ({
-                                  ...prev,
-                                  category: "",
-                                  subcategories: [],
-                                }));
-                                setShowAddSubcategoryInput(false);
-                                setNewSubcategoryText("");
-                                setOpenDropdown(null);
-                                setActiveDropdownIndex(0);
-                              }}
-                            >
-                              -- Select Category --
-                            </div>
-
-                            {categories.map((cat, index) => {
-                              const optionIndex = index + 1;
-                              const isSelected =
-                                String(providerData.category) ===
-                                String(cat.id);
-
-                              return (
-                                <div
-                                  key={cat.id}
-                                  role="option"
-                                  aria-selected={isSelected}
-                                  className={`custom-dropdown-option ${
-                                    isSelected ? "selected" : ""
-                                  } ${
-                                    activeDropdownIndex === optionIndex
-                                      ? "keyboard-active"
-                                      : ""
-                                  }`}
-                                  onMouseEnter={() =>
-                                    setActiveDropdownIndex(optionIndex)
-                                  }
-                                  onClick={() => {
-                                    setProviderData((prev) => ({
-                                      ...prev,
-                                      category: cat.id,
-                                      subcategories: [],
-                                    }));
-                                    setShowAddSubcategoryInput(false);
-                                    setNewSubcategoryText("");
-                                    setOpenDropdown(null);
+                                <input
+                                  type="text"
+                                  className="dropdown-search-input"
+                                  role="combobox"
+                                  aria-expanded={isOpen}
+                                  aria-autocomplete="list"
+                                  autoComplete="off"
+                                  placeholder="Search categories..."
+                                  value={isOpen ? dropdownQuery : selectedName}
+                                  onFocus={(e) => {
+                                    openMenu();
+                                    e.target.select();
+                                  }}
+                                  onClick={openMenu}
+                                  onChange={(e) => {
+                                    setDropdownQuery(e.target.value);
+                                    setOpenDropdown("category");
                                     setActiveDropdownIndex(0);
                                   }}
-                                >
-                                  <span>{cat.name}</span>
-                                  {isSelected && (
-                                    <span className="custom-option-check">
-                                      ✓
-                                    </span>
+                                  onKeyDown={(e) => {
+                                    const total = filteredCategories.length;
+
+                                    if (e.key === "ArrowDown") {
+                                      e.preventDefault();
+                                      openMenu();
+                                      if (total) {
+                                        setActiveDropdownIndex((prev) => (prev + 1) % total);
+                                      }
+                                      return;
+                                    }
+
+                                    if (e.key === "ArrowUp") {
+                                      e.preventDefault();
+                                      openMenu();
+                                      if (total) {
+                                        setActiveDropdownIndex((prev) => (prev - 1 + total) % total);
+                                      }
+                                      return;
+                                    }
+
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      if (isOpen && filteredCategories[activeDropdownIndex]) {
+                                        selectCategory(filteredCategories[activeDropdownIndex]);
+                                      }
+                                      return;
+                                    }
+
+                                    if (e.key === "Escape" || e.key === "Tab") {
+                                      setOpenDropdown(null);
+                                      setActiveDropdownIndex(0);
+                                    }
+                                  }}
+                                />
+                                {isOpen ? (
+                                  <ChevronUp className="category-dropdown-chevron" size={16} />
+                                ) : (
+                                  <ChevronDown className="category-dropdown-chevron" size={16} />
+                                )}
+                              </div>
+
+                              {isOpen && (
+                                <div className="custom-dropdown-menu category-dropdown-menu" role="listbox">
+                                  {filteredCategories.length === 0 && (
+                                    <div className="custom-dropdown-empty">
+                                      No categories found
+                                    </div>
                                   )}
+
+                                  {filteredCategories.map((cat, index) => {
+                                    const isSelected =
+                                      String(providerData.category) === String(cat.id);
+
+                                    return (
+                                      <div
+                                        key={cat.id}
+                                        role="option"
+                                        aria-selected={isSelected}
+                                        className={`custom-dropdown-option ${
+                                          isSelected ? "selected" : ""
+                                        } ${
+                                          activeDropdownIndex === index ? "keyboard-active" : ""
+                                        }`}
+                                        onMouseEnter={() => setActiveDropdownIndex(index)}
+                                        onClick={() => selectCategory(cat)}
+                                      >
+                                        <span>{cat.name}</span>
+                                      </div>
+                                    );
+                                  })}
                                 </div>
-                              );
-                            })}
-                          </div>
-                        )}
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
 
                       <ErrorText field="category" />
@@ -2606,6 +3337,57 @@ function Register() {
                   </div>
 
                   <div className="service-config-field subcategory-standalone-field">
+                  {showAddCategoryInput && (
+                    <div className="subcategory-chip-field">
+                      <label className="subcategory-chip-label">
+                        New Category
+                      </label>
+
+                      <div className="subcategory-add-row">
+                        <input
+                          type="text"
+                          autoFocus
+                          maxLength={50}
+                          className="subcategory-add-input"
+                          placeholder="New category"
+                          value={newCategoryText}
+                          onChange={(e) => {
+                            setNewCategoryText(e.target.value);
+                            setNewCategoryError("");
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddCategory();
+                            }
+                          }}
+                        />
+
+                        <button
+                          type="button"
+                          className="subcategory-add-cancel"
+                          onClick={handleCancelAddCategory}
+                        >
+                          Cancel
+                        </button>
+
+                        <button
+                          type="button"
+                          className="subcategory-add-confirm"
+                          onClick={handleAddCategory}
+                        >
+                          Add
+                        </button>
+                      </div>
+
+                      {newCategoryError && (
+                        <p className="field-error">{newCategoryError}</p>
+                      )}
+
+                      <ErrorText field="newCategory" />
+                    </div>
+                  )}
+
                   {(() => {
                     const selectedCategoryName =
                       getSelectedCategoryName(
@@ -2613,6 +3395,11 @@ function Register() {
                       );
 
                     if (!selectedCategoryName)
+                      return null;
+
+                    // "Others" has no sub-categories until the new
+                    // category is added (see input above).
+                    if (isOthersSelected)
                       return null;
 
                     const presetOptions =
@@ -2625,10 +3412,39 @@ function Register() {
                         selectedCategoryName
                       ] || [];
 
+                    const databaseOptions = databaseSubcategories.map((item) => item.name).filter(Boolean);
                     const allOptions = [
+                      ...databaseOptions,
                       ...presetOptions,
                       ...customOptions,
-                    ];
+                    ].filter((name, index, list) =>
+                      list.findIndex((item) => item.toLowerCase() === name.toLowerCase()) === index
+                    );
+
+                    const subIsOpen = openDropdown === "subcategory";
+                    const subQuery = subIsOpen
+                      ? dropdownQuery.trim().toLowerCase()
+                      : "";
+                    const filteredOptions = subQuery
+                      ? allOptions.filter((name) =>
+                          name.toLowerCase().includes(subQuery)
+                        )
+                      : allOptions;
+                    // Keep the search placeholder visible even after selection.
+                    // Selected sub-categories are displayed as removable chips below.
+                    const subShown = subIsOpen ? dropdownQuery : "";
+
+                    const closeSubMenu = () => {
+                      setOpenDropdown(null);
+                      setActiveDropdownIndex(0);
+                    };
+
+                    const openSubMenu = () => {
+                      if (openDropdown !== "subcategory") {
+                        setOpenDropdown("subcategory");
+                        setActiveDropdownIndex(0);
+                      }
+                    };
 
                     const toggleSub = (
                       sub
@@ -2747,102 +3563,97 @@ function Register() {
                               openDropdown === "subcategory" ? "is-open" : ""
                             }`}
                           >
-                            <button
-                              type="button"
-                              className="custom-dropdown-trigger"
-                              aria-haspopup="listbox"
-                              aria-expanded={openDropdown === "subcategory"}
-                              onClick={() => {
-                                if (openDropdown === "subcategory") {
-                                  setOpenDropdown(null);
-                                  setActiveDropdownIndex(0);
-                                  return;
-                                }
+                            <div className="dropdown-search-box">
+                              <Search
+                                className="dropdown-search-icon"
+                                size={16}
+                                strokeWidth={2}
+                              />
 
-                                setOpenDropdown("subcategory");
-                                setActiveDropdownIndex(0);
-                              }}
-                              onKeyDown={(e) => {
-                                const totalOptions = allOptions.length + 1;
-
-                                if (e.key === "ArrowDown") {
-                                  e.preventDefault();
+                              <input
+                                type="text"
+                                className="dropdown-search-input"
+                                role="combobox"
+                                aria-expanded={subIsOpen}
+                                aria-autocomplete="list"
+                                autoComplete="off"
+                                placeholder="Search sub-categories..."
+                                value={subShown}
+                                onFocus={(e) => {
+                                  openSubMenu();
+                                  e.target.select();
+                                }}
+                                onClick={openSubMenu}
+                                onChange={(e) => {
+                                  setDropdownQuery(e.target.value);
                                   setOpenDropdown("subcategory");
-                                  setActiveDropdownIndex(
-                                    (prev) => (prev + 1) % totalOptions
-                                  );
-                                  return;
-                                }
-
-                                if (e.key === "ArrowUp") {
-                                  e.preventDefault();
-                                  setOpenDropdown("subcategory");
-                                  setActiveDropdownIndex(
-                                    (prev) =>
-                                      (prev - 1 + totalOptions) % totalOptions
-                                  );
-                                  return;
-                                }
-
-                                if (e.key === "Escape") {
-                                  e.preventDefault();
-                                  setOpenDropdown(null);
                                   setActiveDropdownIndex(0);
-                                  return;
-                                }
+                                }}
+                                onKeyDown={(e) => {
+                                  const totalOptions = filteredOptions.length + 1;
 
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-
-                                  if (openDropdown !== "subcategory") {
-                                    setOpenDropdown("subcategory");
+                                  if (e.key === "ArrowDown") {
+                                    e.preventDefault();
+                                    openSubMenu();
+                                    setActiveDropdownIndex(
+                                      (prev) => (prev + 1) % totalOptions
+                                    );
                                     return;
                                   }
 
-                                  if (activeDropdownIndex === allOptions.length) {
-                                    setShowAddSubcategoryInput(true);
-                                    setNewSubcategoryText("");
-                                    setOpenDropdown(null);
-                                    setActiveDropdownIndex(0);
+                                  if (e.key === "ArrowUp") {
+                                    e.preventDefault();
+                                    openSubMenu();
+                                    setActiveDropdownIndex(
+                                      (prev) => (prev - 1 + totalOptions) % totalOptions
+                                    );
                                     return;
                                   }
 
-                                  const selectedSub =
-                                    allOptions[activeDropdownIndex];
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
 
-                                  if (selectedSub) {
-                                    if (
-                                      !providerData.subcategories.includes(
-                                        selectedSub
-                                      )
-                                    ) {
+                                    if (!subIsOpen) {
+                                      openSubMenu();
+                                      return;
+                                    }
+
+                                    if (activeDropdownIndex === filteredOptions.length) {
+                                      setShowAddSubcategoryInput(true);
+                                      setNewSubcategoryText(dropdownQuery.trim());
+                                      closeSubMenu();
+                                      return;
+                                    }
+
+                                    const selectedSub = filteredOptions[activeDropdownIndex];
+
+                                    if (selectedSub) {
                                       toggleSub(selectedSub);
                                     }
-                                  }
-                                }
-                              }}
-                            >
-                              <span>
-                                {providerData.subcategories.length > 0
-                                  ? `${providerData.subcategories.length} sub-categor${
-                                      providerData.subcategories.length === 1
-                                        ? "y"
-                                        : "ies"
-                                    } selected`
-                                  : "Select a sub-category"}
-                              </span>
 
-                              <span className="custom-dropdown-arrow">
-                                {openDropdown === "subcategory" ? "⌃" : "⌄"}
-                              </span>
-                            </button>
+                                    return;
+                                  }
+
+                                  if (e.key === "Escape" || e.key === "Tab") {
+                                    closeSubMenu();
+                                  }
+                                }}
+                              />
+                            </div>
 
                             {openDropdown === "subcategory" && (
                               <div
+                                ref={subcategoryMenuRef}
                                 className="custom-dropdown-menu"
                                 role="listbox"
                               >
-                                {allOptions.map((sub, index) => {
+                                {filteredOptions.length === 0 && (
+                                  <div className="custom-dropdown-empty">
+                                    No sub-categories found
+                                  </div>
+                                )}
+
+                                {filteredOptions.map((sub, index) => {
                                   const isSelected =
                                     providerData.subcategories.includes(sub);
 
@@ -2862,9 +3673,7 @@ function Register() {
                                         setActiveDropdownIndex(index)
                                       }
                                       onClick={() => {
-                                        if (!isSelected) {
-                                          toggleSub(sub);
-                                        }
+                                        toggleSub(sub);
                                       }}
                                     >
                                       <span>{sub}</span>
@@ -2880,12 +3689,12 @@ function Register() {
                                 <div
                                   role="option"
                                   className={`custom-dropdown-option add-manual-option ${
-                                    activeDropdownIndex === allOptions.length
+                                    activeDropdownIndex === filteredOptions.length
                                       ? "keyboard-active"
                                       : ""
                                   }`}
                                   onMouseEnter={() =>
-                                    setActiveDropdownIndex(allOptions.length)
+                                    setActiveDropdownIndex(filteredOptions.length)
                                   }
                                   onClick={() => {
                                     setShowAddSubcategoryInput(true);
@@ -2933,7 +3742,7 @@ function Register() {
                               type="text"
                               autoFocus
                               className="subcategory-add-input"
-                              placeholder="Type a new sub-category"
+                              placeholder="New sub-category"
                               value={newSubcategoryText}
                               onChange={(e) =>
                                 setNewSubcategoryText(e.target.value)
@@ -3433,6 +4242,49 @@ function Register() {
                   Verification
                 </h2>
 
+                {/* ================= EXPERIENCE (numbers only) ================= */}
+                <div className="service-config-field">
+                  <label>Years of Experience (Optional)</label>
+
+                  <div className="input-icon-wrap provider-input">
+                    <Briefcase
+                      className="input-icon"
+                      size={21}
+                      strokeWidth={2}
+                    />
+
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      placeholder="Experience in years (optional, e.g. 3)"
+                      maxLength={2}
+                      value={providerData.experience}
+                      onBlur={() => markTouched("experience")}
+                      className={
+                        shouldShowError("experience") &&
+                        step4Errors().experience
+                          ? "input-error"
+                          : ""
+                      }
+                      onChange={(e) => {
+                        let digits = onlyDigits(e.target.value).slice(0, 2);
+
+                        if (digits !== "" && Number(digits) > 50) {
+                          digits = "50";
+                        }
+
+                        setProviderData((prev) => ({
+                          ...prev,
+                          experience: digits,
+                        }));
+                      }}
+                    />
+                  </div>
+
+                  <ErrorText field="experience" />
+                </div>
+
                 <div className="service-config-field">
                   <label>Type of Document</label>
 
@@ -3908,6 +4760,18 @@ function Register() {
 
                     <div className="summary-item">
                       <label>
+                        EXPERIENCE
+                      </label>
+
+                      <p>
+                        {providerData.experience !== ""
+                          ? `${providerData.experience} year(s)`
+                          : "-"}
+                      </p>
+                    </div>
+
+                    <div className="summary-item">
+                      <label>
                         CERTIFICATIONS
                       </label>
 
@@ -3932,6 +4796,8 @@ function Register() {
 
                   <button
                     className="register-btn"
+                    type="button"
+                    disabled={submitting}
                     onClick={() =>
                       setShowConfirmPopup(
                         true
@@ -4101,10 +4967,8 @@ function Register() {
 
                 <button
                   className="register-btn"
-                  disabled={
-                    step === 2 &&
-                    !otpVerified
-                  }
+                  type="button"
+                  disabled={submitting || (step === 2 && !otpVerified)}
                   onClick={() =>
                     handleNextClick(
                       step
@@ -4112,6 +4976,26 @@ function Register() {
                   }
                 >
                   Next
+                </button>
+              </div>
+            )}
+
+            {/* Floating scroll button (zero layout height, sticks to card bottom) */}
+            {scrollBtn !== "hidden" && (
+              <div className="card-scroll-anchor">
+                <button
+                  type="button"
+                  className="card-scroll-btn"
+                  aria-label={
+                    scrollBtn === "up" ? "Scroll to top" : "Scroll down"
+                  }
+                  onClick={handleScrollBtnClick}
+                >
+                  {scrollBtn === "up" ? (
+                    <ChevronUp size={20} strokeWidth={2.4} />
+                  ) : (
+                    <ChevronDown size={20} strokeWidth={2.4} />
+                  )}
                 </button>
               </div>
             )}

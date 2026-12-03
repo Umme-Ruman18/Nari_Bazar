@@ -63,7 +63,7 @@ const MAX_REVIEW_PHOTO_SIZE_MB = 5;
 // review, that real data is used instead automatically (see
 // loadServiceReviews below) — no code change required.
 // Set this to `false` any time to turn the sample fallback off completely.
-const ENABLE_SAMPLE_REVIEW_PHOTOS_FALLBACK = true;
+const ENABLE_SAMPLE_REVIEW_PHOTOS_FALLBACK = false;
 const SAMPLE_REVIEW_PHOTOS_FOR_TESTING = ["/1.jpeg", "/2.jpeg", "/3.jpeg", "/4.jpeg"];
 
 // 🔴 REMOVED hardcoded SEED_SERVICES_TABLE_ROWS (Bridal Mehndi ₹500-1500, etc.)
@@ -97,7 +97,6 @@ const SAMPLE_REVIEW_PHOTOS_FOR_TESTING = ["/1.jpeg", "/2.jpeg", "/3.jpeg", "/4.j
 // ---------------------------------------------------------------------------
 const PROFILE_CANVAS_WIDTH = 1017;
 const NAVBAR_WIDTH_RATIO = 1; // 1 = page fills the full screen width (no white side gaps)
-const NAVBAR_WIDTH_RATIO_MOBILE = 1;
 
 const ProviderProfile = () => {
   const { id } = useParams();
@@ -116,12 +115,25 @@ const ProviderProfile = () => {
     if (!shell) return undefined;
     const fitToNavbarWidth = () => {
       const viewportWidth = document.documentElement.clientWidth;
-      const ratio = viewportWidth < 700 ? NAVBAR_WIDTH_RATIO_MOBILE : NAVBAR_WIDTH_RATIO;
-      const zoom = Math.min(Math.max((viewportWidth * ratio) / PROFILE_CANVAS_WIDTH, 0.3), 1.8);
+
+      if (window.matchMedia("(max-width: 836px)").matches) {
+        shell.style.setProperty("zoom", "1", "important");
+        shell.style.setProperty("--pp-text-zoom", "1");
+        return;
+      }
+
+      const zoom = Math.min(
+        Math.max(
+          (viewportWidth * NAVBAR_WIDTH_RATIO) / PROFILE_CANVAS_WIDTH,
+          0.3
+        ),
+        1.8
+      );
       shell.style.setProperty("zoom", String(zoom), "important");
-      // Design-system font sizes are written in real screen px; the canvas is scaled by `zoom`,
-      // so text sizes are divided by this value in the CSS (see DESIGN SYSTEM block at the end).
-      shell.style.setProperty("--pp-text-zoom", String(Math.max(zoom, 1.3)));
+      shell.style.setProperty(
+        "--pp-text-zoom",
+        String(Math.max(zoom, 1.3))
+      );
     };
     fitToNavbarWidth();
     window.addEventListener("resize", fitToNavbarWidth);
@@ -264,6 +276,28 @@ const ProviderProfile = () => {
   });
 
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const handlePrevImage = () => {
+  setLightboxIndex((currentIndex) => {
+    if (currentIndex === null || portfolioList.length === 0) {
+      return currentIndex;
+    }
+
+    return (
+      (currentIndex - 1 + portfolioList.length) %
+      portfolioList.length
+    );
+  });
+};
+
+const handleNextImage = () => {
+  setLightboxIndex((currentIndex) => {
+    if (currentIndex === null || portfolioList.length === 0) {
+      return currentIndex;
+    }
+
+    return (currentIndex + 1) % portfolioList.length;
+  });
+};
   const [showCalendarInLine, setShowCalendarInLine] = useState(false);
   const [showWriteReviewInLine, setShowWriteReviewInLine] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -622,42 +656,75 @@ const ProviderProfile = () => {
   // GET /offers/service/:id so visitors can see pricing per design/package,
   // not just the service name.
   useEffect(() => {
-    const fetchServices = async () => {
-      setServicesLoading(true);
-      try {
-        const response = await api.get(`/services/provider/${id}`);
-        const rawServices = response.data || [];
+  const fetchServices = async () => {
+    setServicesLoading(true);
 
-        const withOffers = await Promise.all(
-          rawServices.map(async (svc) => {
-            try {
-              const offersRes = await api.get(`/offers/service/${svc.id}`);
-              const offersPayload =
-                offersRes.data?.data ?? offersRes.data ?? [];
-              return {
-                ...svc,
-                offers: Array.isArray(offersPayload)
-                  ? offersPayload
-                  : [],
-              };
-            } catch (err) {
-              console.error(`Error fetching sub-offers for service ${svc.id}:`, err);
-              return { ...svc, offers: [] };
-            }
-          })
-        );
+    try {
+      const response = await api.get(`/services/provider/${id}`);
 
-        setServicesList(withOffers);
-      } catch (error) {
-        console.error("Error fetching services:", error);
-        setServicesList([]);
-      } finally {
-        setServicesLoading(false);
-      }
-    };
+      const rawServices = Array.isArray(response.data)
+        ? response.data
+        : response.data?.data || [];
 
-    fetchServices();
-  }, [id]);
+      const servicesWithOffers = await Promise.all(
+        rawServices.map(async (service) => {
+          try {
+            const offersResponse = await api.get(
+              `/offers/service/${service.id}`
+            );
+
+            const offersPayload =
+              offersResponse.data?.data ??
+              offersResponse.data ??
+              [];
+
+            const offers = Array.isArray(offersPayload)
+              ? offersPayload
+              : [];
+
+            console.log(
+              `Packages for service ${service.id}:`,
+              offers
+            );
+
+            return {
+              ...service,
+              offers,
+            };
+          } catch (offerError) {
+            console.error(
+              `Failed to load packages for service ${service.id}:`,
+              offerError
+            );
+
+            return {
+              ...service,
+              offers: [],
+            };
+          }
+        })
+      );
+
+      console.log(
+        "Provider services with packages:",
+        servicesWithOffers
+      );
+
+      setServicesList(servicesWithOffers);
+    } catch (error) {
+      console.error(
+        "Error fetching provider services:",
+        error
+      );
+
+      setServicesList([]);
+    } finally {
+      setServicesLoading(false);
+    }
+  };
+
+  fetchServices();
+}, [id]);
 
   // Load only the portfolio images linked to the selected service.
   // Home Services and Education therefore keep separate galleries even though
@@ -855,6 +922,12 @@ const ProviderProfile = () => {
   }, [dashboardItemId]);
 
   const toggleSaveProfileToDashboardList = () => {
+    const role = localStorage.getItem("role");
+const loggedInUserId = localStorage.getItem("user_id");
+
+if (role !== "user" || !loggedInUserId) {
+  return;
+}
     if (!provider || !selectedService || !dashboardItemId) {
       alert("Service information is still loading. Please try again.");
       return;
@@ -1576,8 +1649,16 @@ const ProviderProfile = () => {
             type="button"
             className={`nb-act nb-act-circle nb-act-fav ${isAddedToList ? "is-saved" : ""}`}
             onClick={toggleSaveProfileToDashboardList}
-            aria-label={isAddedToList ? "Remove from Favourite" : "Add to Favourite"}
-            title={isAddedToList ? "Remove from Favourite" : "Add to Favourite"}
+disabled={
+  localStorage.getItem("role") !== "user" ||
+  !localStorage.getItem("user_id")
+}
+aria-label={isAddedToList ? "Remove from Favourite" : "Add to Favourite"}
+title={
+  localStorage.getItem("role") === "user" && localStorage.getItem("user_id")
+    ? (isAddedToList ? "Remove from Favourite" : "Add to Favourite")
+    : "Please log in as a customer to use Favorites"
+}
           >
             {isAddedToList ? <FaHeart aria-hidden="true" /> : <FaRegHeart aria-hidden="true" />}
           </button>
@@ -1590,15 +1671,6 @@ const ProviderProfile = () => {
             aria-label="Share this profile"
           >
             {shareFeedback ? <FaCheck aria-hidden="true" /> : <FaShareAlt aria-hidden="true" />}
-          </button>
-
-          <button
-            type="button"
-            className="nb-act nb-act-dashboard"
-            onClick={toggleSaveProfileToDashboardList}
-          >
-            {isAddedToList ? <FaCheck aria-hidden="true" /> : <FaPlus aria-hidden="true" />}
-            <span>{isAddedToList ? "Saved to Dashboard List" : "Add to Dashboard List"}</span>
           </button>
 
           <button
@@ -1969,21 +2041,29 @@ const ProviderProfile = () => {
               </span>
             </div>
             <div className="layout-services-list">
-              {servicesLoading && <p>Loading services...</p>}
+  {servicesLoading && <p>Loading services...</p>}
 
-              {!servicesLoading && serviceSubcategoryNames.length === 0 && (
-                <p>No services listed yet.</p>
-              )}
+  {!servicesLoading &&
+    (!selectedService?.offers || selectedService.offers.length === 0) && (
+      <p>No packages listed yet.</p>
+    )}
 
-              {!servicesLoading && serviceSubcategoryNames.map((subcategory, index) => (
-                <div
-                  key={`${selectedService?.id || "service"}-subcategory-${index}-${subcategory}`}
-                  className="layout-service-row"
-                >
-                  <span>{subcategory}</span>
-                </div>
-              ))}
-            </div>
+  {!servicesLoading &&
+    selectedService?.offers?.map((offer, index) => (
+      <div
+        key={`${selectedService.id}-offer-${offer.id || index}`}
+        className="layout-service-row"
+      >
+        <span>{offer.offer_name}</span>
+
+        <strong>
+          ₹{Number(offer.price_min || 0).toLocaleString("en-IN")}
+          {" – ₹"}
+          {Number(offer.price_max || 0).toLocaleString("en-IN")}
+        </strong>
+      </div>
+    ))}
+</div>
           </section>
         </div>
         <div className="equal-column-box-cell">
@@ -2018,9 +2098,18 @@ const ProviderProfile = () => {
       <section className="layout-card-block full-width-block profile-reviews-lower-full-row portfolio-swapped-reviews-container">
         <div className="reviews-section-header-flex-line">
           <h3>What Clients Say</h3>
-          <button type="button" className="add-review-action-trigger-btn" onClick={() => { setShowWriteReviewInLine(!showWriteReviewInLine); setShowCalendarInLine(false); }}>
-            {showWriteReviewInLine ? "✕ Close Form" : "+ Add Review"}
-          </button>
+          {localStorage.getItem("role") !== "provider" && (
+  <button
+    type="button"
+    className="add-review-action-trigger-btn"
+    onClick={() => {
+      setShowWriteReviewInLine(!showWriteReviewInLine);
+      setShowCalendarInLine(false);
+    }}
+  >
+    {showWriteReviewInLine ? "✕ Close Form" : "+ Add Review"}
+  </button>
+)}
         </div>
         {reviewFormSuccess && <div className="review-success-popup-toast">🎉 Your review was submitted successfully!</div>}
 

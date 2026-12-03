@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from pwdlib import PasswordHash
 
 from app.database import get_db
 
@@ -13,6 +14,10 @@ from app.models.rag_document import RagDocument
 from app.services.provider_deletion import utc_now_naive
 from app.services.rag_index_service import index_service
 from app.models.provider_certification import ProviderCertification
+from app.models.notification import (
+    ADMIN_NEW_PROVIDER,
+    create_admin_notification,
+)
 
 from app.schemas.provider_schema import (
     ProviderRegisterSchema,
@@ -21,6 +26,7 @@ from app.schemas.provider_schema import (
 )
 
 router = APIRouter()
+password_hasher = PasswordHash.recommended()
 
 
 def provider_to_dict(p: Provider) -> dict:
@@ -67,6 +73,9 @@ def register_provider(
         provider.email
     ).strip().lower()
 
+    # Hash the password before storing it.
+    hashed_password = password_hasher.hash(provider.password)
+
     # -----------------------------------------------------
     # CHECK DUPLICATE EMAIL
     # -----------------------------------------------------
@@ -77,6 +86,8 @@ def register_provider(
             Provider.email == clean_email
         )
         .first()
+    )
+
     if provider.phone:
         clean_phone = provider.phone.strip()
     else:
@@ -113,6 +124,7 @@ def register_provider(
             existing_email.id_type = provider.id_type
             existing_email.id_document_url = provider.id_document_url
             existing_email.profile_image = provider.profile_image
+            existing_email.password_hash = hashed_password
 
             try:
                 db.commit()
@@ -160,6 +172,8 @@ def register_provider(
 
         email=clean_email,
 
+        password_hash=hashed_password,
+
         city=provider.city.strip(),
 
         pin_code=provider.pin_code,
@@ -191,6 +205,18 @@ def register_provider(
             detail=f"Unable to register provider account: {str(exc)}"
         )
 
+    # Tell the admin a new provider is waiting for review.
+    create_admin_notification(
+        db,
+        base_type=ADMIN_NEW_PROVIDER,
+        title="New provider registered",
+        message=(
+            f"{new_provider.full_name} from {new_provider.city} has "
+            "registered and is waiting for approval."
+        ),
+        provider_id=new_provider.id,
+    )
+
     # No RAG indexing here because provider has no service yet.
     # RAG indexing happens when the service is created.
 
@@ -205,6 +231,33 @@ def register_provider(
 # =========================================================
 # ADD PROVIDER CERTIFICATION
 # =========================================================
+
+@router.get("/check-phone")
+def check_provider_phone(
+    phone: str,
+    email: str | None = None,
+    db: Session = Depends(get_db)
+):
+    """Lets the registration form detect a duplicate phone number early
+    (step 1) instead of failing at the final submit."""
+    clean_phone = phone.strip()
+
+    if not clean_phone:
+        return {"exists": False}
+
+    existing = (
+        db.query(Provider)
+        .filter(Provider.phone == clean_phone)
+        .first()
+    )
+
+    if existing and email:
+        # Same email re-registering (update path) is not a conflict.
+        if (existing.email or "").strip().lower() == email.strip().lower():
+            return {"exists": False}
+
+    return {"exists": existing is not None}
+
 
 @router.post("/{provider_id}/certifications")
 def add_provider_certification(
