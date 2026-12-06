@@ -1,16 +1,31 @@
-# React + Vite
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# NaariBazar
 
-Currently, two official plugins are available:
+NaariBazar is a full-stack online marketplace designed to support women entrepreneurs in showcasing their products and services.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## About the Project
 
-## React Compiler
+The platform provides a digital marketplace where women entrepreneurs can showcase their products and services and connect with customers.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Technologies Used
 
-## Expanding the ESLint configuration
+- **Frontend:** React.js, Vite
+- **Backend:** FastAPI
+- **API:** REST APIs
+- **Database:** Supabase PostgreSQL
+- **Deployment:** Coolify
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Features
+
+- Responsive user interfaces
+- User authentication
+- Product and service listings
+- Online marketplace for women entrepreneurs
+
+## Live Website
+
+https://naribazar.in
+
+## GitHub Repository
+
+https://github.com/Umme-Ruman18/Nari_Bazar
