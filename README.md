@@ -1,7 +1,7 @@
 
 # NaariBazar
 
-NaariBazar is a full-stack online marketplace designed to support women entrepreneurs in showcasing their products and services.
+NariBazar is a full-stack online marketplace designed to support women entrepreneurs in showcasing their products and services.
 
 ## About the Project
 
